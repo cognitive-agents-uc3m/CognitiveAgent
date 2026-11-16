@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aclaración con pizarra</title>
+  <style>
+    :root {
+      --bg: #f4f5f7; --panel: #fff; --text: #1d2330; --muted: #5d6677; --border: #d8dce3;
+      --accent: #1f5fbf; --accent-text: #fff; --ok: #16794a; --warn: #9a5b00; --error: #b42318;
+      --chip: #eef1f6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151b; --panel: #1b2029; --text: #e7eaf0; --muted: #9aa3b2; --border: #2e3542;
+        --accent: #5b9bff; --accent-text: #0b1220; --ok: #4cc38a; --warn: #f0b350; --error: #ff7a6e;
+        --chip: #252c38;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+    h1 { font-size: 18px; margin: 0; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    #server-info { color: var(--muted); font-size: 13px; }
+    main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; padding: 16px 20px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } }
+    section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    button, .file-button, select {
+      font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); cursor: pointer;
+    }
+    button:disabled { opacity: .5; cursor: default; }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .file-button input { display: none; }
+    #stage-wrap { background: #000; border-radius: 6px; min-height: 240px; display: grid; place-items: center; }
+    #stage { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
+    #placeholder { color: #aab; padding: 40px 16px; text-align: center; }
+    #video-controls { display: none; gap: 8px; align-items: center; margin-top: 8px; }
+    #video-controls.visible { display: flex; }
+    #seek { flex: 1; }
+    .status { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    #notice { color: var(--warn); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    textarea, input[type="text"] {
+      width: 100%; font: inherit; padding: 8px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); margin-bottom: 10px;
+    }
+    .check { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--text); margin: 0; }
+    #history { display: grid; gap: 10px; margin-top: 14px; }
+    .entry { border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+    .entry.compact { padding: 6px 10px; color: var(--muted); font-size: 13px; }
+    .entry .phrase { font-style: italic; }
+    .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--chip); margin-right: 6px; }
+    .chip.ok { color: var(--ok); } .chip.skip { color: var(--muted); } .chip.error { color: var(--error); }
+    .clarification { font-size: 17px; margin: 8px 0; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .images { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .images img { max-width: 48%; max-height: 180px; border-radius: 4px; border: 1px solid var(--border); cursor: zoom-in; }
+    details pre { white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 4px; max-height: 280px; overflow: auto; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Aclaración con captura de pizarra</h1>
+    <span id="server-info">Conectando…</span>
+  </header>
+  <main>
+    <section aria-labelledby="source-title">
+      <h2 id="source-title">Fuente y calibración</h2>
+      <div class="row">
+        <button id="camera-button" type="button">Cámara en vivo</button>
+        <select id="camera-select" aria-label="Cámara" hidden></select>
+        <label class="file-button" role="button" tabindex="0">Subir foto<input id="photo-input" type="file" accept="image/*"></label>
+        <label class="file-button" role="button" tabindex="0">Subir vídeo<input id="video-input" type="file" accept="video/*"></label>
+      </div>
+      <div class="row">
+        <button id="calibrate-button" type="button" aria-pressed="false" disabled>Calibrar pizarra</button>
+        <button id="manual-button" type="button" aria-pressed="false" disabled>Marcar punto a mano</button>
+        <button id="clear-manual-button" type="button" disabled>Quitar punto manual</button>
+        <label class="check"><input id="gesture-toggle" type="checkbox" checked> Detectar gesto</label>
+      </div>
+      <div id="stage-wrap">
+        <p id="placeholder">Elige una cámara, una foto o un vídeo.</p>
+        <canvas id="stage" width="640" height="360" hidden></canvas>
+      </div>
+      <div id="video-controls">
+        <button id="play-button" type="button">Reproducir</button>
+        <input id="seek" type="range" min="0" max="0" step="0.04" value="0" aria-label="Posición del vídeo">
+        <span id="time-label" class="meta">0:00</span>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
+      <p id="pointer-status" class="status"></p>
+      <p id="notice" class="status" aria-live="assertive"></p>
+    </section>
+    <section aria-labelledby="phrase-title">
+      <h2 id="phrase-title">Frase del profesor</h2>
+      <label for="utterance">Frase (Enter para enviar)</label>
+      <textarea id="utterance" rows="2" placeholder="Por ejemplo: esta fórmula de aquí es la que usaremos en el examen"></textarea>
+      <label for="context">Contexto previo (opcional)</label>
+      <input id="context" type="text" placeholder="Frases anteriores del profesor">
+      <div class="row">
+        <select id="subject" aria-label="Asignatura">
+          <option value="generic">General</option>
+          <option value="statistics">Estadística</option>
+          <option value="software_engineering">Ingeniería del Software</option>
+        </select>
+        <label class="check"><input id="force" type="checkbox"> Forzar aunque no haya deixis</label>
+        <label class="check"><input id="auto-speak" type="checkbox"> Leer en voz alta</label>
+      </div>
+      <div class="row">
+        <button id="send-button" class="primary" type="button">Detectar y aclarar</button>
+        <button id="mic-button" type="button" aria-pressed="false">Dictar con micrófono</button>
+      </div>
+      <div id="history" aria-live="polite"></div>
+    </section>
+  </main>
+  <script type="module" src="/static/pizarra.js">
+
+</script>
+</body>
+</html>

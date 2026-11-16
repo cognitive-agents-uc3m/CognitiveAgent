@@ -1,0 +1,32 @@
+services:
+  profesor:
+    build:
+      context: .
+      dockerfile: Dockerfile.lan
+    image: cognitive-agent-pizarra:lan
+    ports: !override
+      - "127.0.0.1:7870:7860"
+  alumno:
+    image: cognitive-agent-pizarra:lan
+    environment:
+      COGNITIVE_AGENT_REMOTE_CAPTURE: "1"
+      FORWARDED_ALLOW_IPS: "*"
+    ports: !override
+      - "127.0.0.1:7871:7861"
+  aula-https:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      CLASSROOM_HOST: ${CLASSROOM_HOST:?Ejecuta lan-up.ps1 -LanHost IP_DEL_SERVIDOR}
+      CLASSROOM_USER: ${CLASSROOM_USER:-aula}
+      CLASSROOM_PASSWORD_HASH: ${CLASSROOM_PASSWORD_HASH:?Ejecuta lan-up.ps1}
+    ports:
+      - "8543:8543"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - classroom-tls:/data
+    depends_on:
+      profesor:
+        condition: service_healthy
+volumes:
+  classroom-tls:

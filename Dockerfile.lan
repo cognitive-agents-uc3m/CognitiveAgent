@@ -1,0 +1,15 @@
+FROM cognitive-agent-pizarra:tfm
+USER root
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends libegl1 libgles2 \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m pip install --no-cache-dir mediapipe==0.10.35 websockets==15.0.1
+COPY src ./src
+COPY modulo_pizarra ./modulo_pizarra
+COPY config ./config
+COPY prompts ./prompts
+COPY models ./models
+RUN chown -R agente:agente /app/src
+ADD --chown=agente:agente https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task /opt/gesture-models/pose_landmarker_lite.task
+ADD --chown=agente:agente https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task /opt/gesture-models/hand_landmarker.task
+USER agente

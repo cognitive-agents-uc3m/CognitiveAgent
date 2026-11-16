@@ -1,0 +1,18 @@
+services:
+  aula-tunnel-gateway:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      CLASSROOM_USER: ${CLASSROOM_USER:-aula}
+      CLASSROOM_PASSWORD_HASH: ${CLASSROOM_PASSWORD_HASH:?Ejecuta lan-up.ps1 para preparar la clave del aula}
+    volumes:
+      - ./deploy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+    depends_on:
+      profesor:
+        condition: service_healthy
+  aula-tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://aula-tunnel-gateway:8080"]
+    depends_on:
+      - aula-tunnel-gateway

@@ -1,0 +1,31 @@
+.data/
+.env
+.env.lan
+deploy/acceso-aula.txt
+deploy/conexion-aula.txt
+deploy/conexion-sin-certificado.txt
+deploy/certificado-aula.crt
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.log
+telemetry.jsonl
+.idea/
+.vscode/
+credentials*.json
+service-account*.json
+modulo_gestos/**/__pycache__/
+modulo_gestos/node_modules/
+modulo_pizarra/__pycache__/
+clase.txt
+clase_completa.txt
+
+# Enlaces temporales de los tuneles (cambian en cada arranque y dan acceso a la clase)
+deploy/enlace-*.txt
+# Lo descarga instalar.ps1 (55 MB)
+tools/cloudflared.exe
+# Cache de pytest
+.pytest_cache/

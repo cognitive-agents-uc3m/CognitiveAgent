@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cognitive Agent</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI Variable', 'Segoe UI', Inter, sans-serif;
+    background: #eef3f8;
+    color: #172033;
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  body, body *, body *::before, body *::after { font-size: 24px !important; }
+  button { font-size: 24px !important; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .saltar {
+    position: absolute; left: -9999px; top: 0; z-index: 100;
+    background: #fff; color: #1e1b4b; padding: 0.7rem 1.2rem; font-weight: 600;
+  }
+  .saltar:focus { left: 0; }
+  .app-header {
+    background: #ffffff;
+    color: #111827;
+    padding: 0 28px;
+    min-height: 68px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #d7e0ec;
+    box-shadow: 0 10px 26px rgba(15,23,42,0.08);
+  }
+  .app-header .logo { font-size: 1.2rem; font-weight: 850; letter-spacing: 0; margin: 0; }
+  .app-header .logo span { color: #1d4ed8; }
+  .header-spacer { flex: 1; }
+  .header-key { font-size: 0.82rem; color: #334155; font-weight: 700; }
+  .session-title-input {
+    background: #f8fafc; border: 1px solid #b7c4d6; border-radius: 8px;
+    color: #111827; font-size: 0.95rem; font-weight: 600; font-family: inherit;
+    padding: 6px 10px; outline: none; max-width: 280px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .session-title-input[hidden] { display: none; }
+  .session-title-input::placeholder { color: #475569; font-weight: 500; }
+  .session-title-input:hover { border-color: #2563eb; background: #ffffff; }
+  .session-title-input:focus { border-color: #2563eb; background: #ffffff; }
+  .header-btn {
+    background: #eff6ff; border: 1px solid #bfdbfe;
+    color: #1d4ed8; width: 36px; height: 36px; border-radius: 8px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .header-btn:hover { background: #dbeafe; border-color: #2563eb; }
+  .dashboard-body { display: flex; gap: 20px; align-items: stretch; padding: 20px 24px; }
+  .slide-panel {
+    width: 58%; display: flex; flex-direction: column; padding: 18px; gap: 14px;
+    border: 1px solid #d7e0ec; border-radius: 8px; background: #ffffff;
+    box-shadow: 0 12px 28px rgba(15,23,42,0.07);
+  }
+  .assistant-panel {
+    width: 42%; display: flex; flex-direction: column; padding: 18px; gap: 14px;
+    border: 1px solid #d7e0ec; border-radius: 8px; background: #ffffff;
+    box-shadow: 0 12px 28px rgba(15,23,42,0.07);
+  }
+  @media (max-width: 900px) {
+    .dashboard-body { flex-direction: column; }
+    .slide-panel, .assistant-panel { width: 100%; border-right: none; }
+  }
+  h2.section-label, h3.section-label {
+    font-size: 0.9rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.5px; color: #1e3a8a; margin: 0 0 6px;
+  }
+  .upload-zone {
+    border: 2px dashed #93b4e8; border-radius: 8px; padding: 18px;
+    text-align: center; background: #f8fbff; position: relative;
+    transition: all 0.2s;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: #2563eb; background: #eff6ff; }
+  .upload-zone input[type="file"] { width: 100%; cursor: pointer; }
+  .upload-text { font-size: 0.9rem; color: #1f2937; font-weight: 700; margin: 0 0 4px; }
+  .upload-hint { font-size: 0.78rem; color: #475569; margin: 4px 0 0; }
+  .upload-zone.has-file { border-color: #059669; background: #f0fdf4; }
+  .upload-zone.has-file .upload-text { color: #047857; font-weight: 600; }
+  .slide-viewer {
+    position: relative; background: #0f172a; border-radius: 8px; overflow: hidden;
+    aspect-ratio: 16/9; width: 100%; max-height: 60vh;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+  }
+  .slide-viewer img { width: 100%; height: 100%; object-fit: contain; cursor: crosshair; }
+  .slide-viewer:fullscreen {
+    width: 100vw; height: 100vh; max-height: none; aspect-ratio: auto;
+    border-radius: 0; box-shadow: none;
+  }
+  .slide-viewer::backdrop { background: #0f172a; }
+  .fullscreen-btn {
+    position: absolute; top: 12px; right: 12px; z-index: 3;
+    width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+    border: 1.5px solid rgba(255,255,255,0.75); border-radius: 8px;
+    background: rgba(15,23,42,0.82); color: white; cursor: pointer;
+  }
+  .fullscreen-btn:hover:not(:disabled) { background: #1d4ed8; border-color: white; }
+  .fullscreen-btn:disabled { display: none; }
+  .fullscreen-slide-btn, .fullscreen-slide-label { display: none; }
+  .slide-viewer:fullscreen .fullscreen-slide-btn {
+    position: absolute; top: 50%; z-index: 3; transform: translateY(-50%);
+    width: 52px; height: 52px; align-items: center; justify-content: center;
+    border: 1.5px solid rgba(255,255,255,0.75); border-radius: 8px;
+    background: rgba(15,23,42,0.82); color: white; cursor: pointer;
+  }
+  .slide-viewer:fullscreen .fullscreen-slide-btn { display: flex; }
+  .slide-viewer:fullscreen .fullscreen-slide-btn:hover:not(:disabled) {
+    background: #1d4ed8; border-color: white;
+  }
+  .slide-viewer:fullscreen .fullscreen-slide-btn:disabled {
+    opacity: 0.35; cursor: default;
+  }
+  .fullscreen-prev { left: 16px; }
+  .fullscreen-next { right: 16px; }
+  .slide-viewer:fullscreen .fullscreen-slide-label {
+    display: block; position: absolute; bottom: 16px; left: 50%; z-index: 3;
+    transform: translateX(-50%); margin: 0; padding: 7px 12px;
+    border-radius: 6px; background: rgba(15,23,42,0.82); color: white;
+    font-size: 0.88rem; font-weight: 600;
+  }
+  .slide-placeholder {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    color: #cbd5e1; user-select: none;
+  }
+  .slide-placeholder svg { width: 48px; height: 48px; opacity: 0.5; }
+  .slide-placeholder p { font-size: 0.85rem; margin: 0; }
+  .pointer-dot {
+    position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(239,68,68,0.85); border: 2px solid white;
+    box-shadow: 0 0 12px rgba(239,68,68,0.6);
+    transform: translate(-50%, -50%); pointer-events: none;
+    transition: left 0.08s, top 0.08s; display: none;
+  }
+  .slide-nav { display: flex; align-items: center; gap: 10px; }
+  .nav-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: 8px; border: 1.5px solid #b7c4d6;
+    background: white; cursor: pointer; color: #172033; transition: all 0.15s;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; }
+  .nav-btn:disabled { opacity: 1; cursor: default; color: #334155; background: #e2e8f0; border-color: #b7c4d6; }
+  .slide-label {
+    flex: 1; text-align: center; font-size: 0.9rem; font-weight: 600; color: #1e293b;
+    background: #f8fafc; border: 1.5px solid #b7c4d6; border-radius: 8px;
+    padding: 8px 12px; margin: 0;
+  }
+  .description-box {
+    background: #f8fafc; border-radius: 8px; border: 1px solid #d7e0ec;
+    padding: 14px; font-size: 0.88rem; color: #172033; line-height: 1.65;
+    min-height: 80px; max-height: 220px; overflow-y: auto;
+  }
+  .description-box.empty { color: #475569; font-style: italic; }
+  .description-box h2, .description-box h3 { font-size: 0.9rem; margin: 0.6em 0 0.3em; }
+  .description-box table { border-collapse: collapse; font-size: 0.8rem; }
+  .description-box td, .description-box th { border: 1px solid #cbd5e1; padding: 3px 6px; }
+  .description-box.bbox-debug { max-height: 420px; }
+  .description-box.bbox-debug [data-bbox] {
+    outline: 1px dashed #94a3b8; outline-offset: 2px; margin-bottom: 6px;
+  }
+  .description-box.bbox-debug [data-bbox]::before {
+    content: attr(data-bbox-source) " · " attr(data-element-id) attr(data-element-ids)
+             " · " attr(data-bbox);
+    display: block; font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 0.62rem; font-weight: 600; line-height: 1.5;
+    padding: 0 4px; margin-bottom: 2px; border-radius: 3px;
+    background: #e2e8f0; color: #334155; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .description-box.bbox-debug [data-bbox-source="model-id"],
+  .description-box.bbox-debug [data-bbox-source="text"],
+  .description-box.bbox-debug [data-bbox-source="visual-order"] { outline-color: #047857; }
+  .description-box.bbox-debug [data-bbox-source="model-id"]::before,
+  .description-box.bbox-debug [data-bbox-source="text"]::before,
+  .description-box.bbox-debug [data-bbox-source="visual-order"]::before {
+    background: #d1fae5; color: #065f46;
+  }
+  .description-box.bbox-debug [data-bbox-source="text-union"],
+  .description-box.bbox-debug [data-bbox-source="children"] { outline-color: #b45309; }
+  .description-box.bbox-debug [data-bbox-source="text-union"]::before,
+  .description-box.bbox-debug [data-bbox-source="children"]::before {
+    background: #fef3c7; color: #92400e;
+  }
+  .description-box.bbox-debug [data-bbox-source="inherited"],
+  .description-box.bbox-debug [data-bbox-source="page"],
+  .description-box.bbox-debug [data-bbox-source="visual-region"] { outline-color: #dc2626; }
+  .description-box.bbox-debug [data-bbox-source="inherited"]::before,
+  .description-box.bbox-debug [data-bbox-source="page"]::before,
+  .description-box.bbox-debug [data-bbox-source="visual-region"]::before {
+    background: #fee2e2; color: #991b1b;
+  }
+  .description-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bbox-debug-btn, .copy-html-btn {
+    background: white; border: 1px solid #b7c4d6; border-radius: 8px;
+    padding: 3px 9px; font-size: 0.72rem; font-weight: 700; color: #172033;
+    cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .bbox-debug-btn:hover, .copy-html-btn:hover:not(:disabled) { background: #eff6ff; border-color: #2563eb; }
+  .copy-html-btn:disabled { cursor: not-allowed; background: #e2e8f0; color: #334155; }
+  .bbox-debug-btn[aria-pressed="true"] { background: #1d4ed8; color: white; border-color: #1d4ed8; }
+  .bbox-layer { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .bbox-layer.on { display: block; }
+  .bbox-rect {
+    position: absolute; border: 1.5px solid #64748b;
+    background: rgba(100,116,139,0.10); border-radius: 2px;
+    transition: background 0.12s, box-shadow 0.12s;
+  }
+  .bbox-rect > span {
+    position: absolute; top: -1px; left: -1px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 0.6rem; font-weight: 700; line-height: 1.4; padding: 0 3px;
+    background: #64748b; color: white; border-radius: 2px 0 2px 0; white-space: nowrap;
+  }
+  .bbox-rect.exacta { border-color: #10b981; background: rgba(16,185,129,0.12); }
+  .bbox-rect.exacta > span { background: #047857; }
+  .bbox-rect.derivada { border-color: #f59e0b; background: rgba(245,158,11,0.10); }
+  .bbox-rect.derivada > span { background: #b45309; }
+  .bbox-rect.aproximada {
+    border-color: #ef4444; border-style: dashed; background: rgba(239,68,68,0.10);
+  }
+  .bbox-rect.aproximada > span { background: #b91c1c; }
+  .bbox-rect.activa {
+    background: rgba(99,102,241,0.35);
+    box-shadow: 0 0 0 2px #4338ca, 0 0 16px rgba(67,56,202,0.7);
+  }
+  .description-box.bbox-debug [data-bbox].activa { background: #e0e7ff; }
+  .accordion-toggle {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    background: white; border: 1px solid #b7c4d6; border-radius: 8px;
+    padding: 10px 14px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    color: #172033; font-family: inherit; text-align: left;
+  }
+  .accordion-toggle:hover { background: #eff6ff; border-color: #2563eb; }
+  .accordion-toggle .chevron { transition: transform 0.2s; }
+  .accordion-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .accordion-body { display: none; margin-top: 8px; }
+  .accordion-body.open { display: block; }
+  .progress-bar-track { width: 100%; height: 8px; background: #cbd5e1; border-radius: 4px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: #1d4ed8; transition: width 0.4s ease; }
+  .messages-area {
+    flex: 1; min-height: 14rem; max-height: 40vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; padding: 4px 2px;
+    list-style: none; margin: 0;
+  }
+  .message { display: flex; gap: 10px; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: 10px; display: flex;
+    align-items: center; justify-content: center; font-size: 0.78rem;
+    flex-shrink: 0; font-weight: 700;
+  }
+  .msg-avatar.assistant { background: #dbeafe; color: #1d4ed8; }
+  .msg-avatar.user { background: #dbeafe; color: #1d4ed8; }
+  .msg-bubble {
+    max-width: calc(100% - 44px); padding: 10px 14px; border-radius: 14px;
+    font-size: 0.88rem; line-height: 1.6; white-space: pre-wrap;
+  }
+  .msg-bubble.assistant { background: #eff6ff; border: 1px solid #bfdbfe; color: #172033; border-radius: 4px 14px 14px 14px; }
+  .msg-bubble.user { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 14px 4px 14px 14px; }
+  .msg-bubble.deixis { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+  .msg-bubble.error { background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; font-weight: 600; }
+  .msg-bubble.transcribed { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-style: italic; }
+  .msg-bubble.jev-no-clarification { background: #fef08a; border: 1px solid #ca8a04; color: #854d0e; }
+  .empty-chat {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 10px; color: #475569; font-size: 0.85rem;
+    text-align: center; padding: 20px;
+  }
+  .empty-chat svg { width: 40px; height: 40px; opacity: 0.4; }
+  .empty-chat p { margin: 0; }
+  .input-area { border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .text-message-form { display: flex; gap: 8px; align-items: stretch; }
+  .text-message-label { font-size: 0.88rem; font-weight: 600; }
+  .text-message-input {
+    flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid #b7c4d6;
+    border-radius: 8px; background: white; color: #172033; font: inherit;
+    font-size: 0.88rem;
+  }
+  .text-message-input:focus { outline: 3px solid rgba(37,99,235,0.2); border-color: #2563eb; }
+  .text-message-input:disabled { background: #e2e8f0; color: #475569; cursor: not-allowed; }
+  .text-message-status { min-height: 1.2em; margin: 0; font-size: 0.76rem; color: #475569; }
+  .controls-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mic-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 0.85rem; }
+  .mic-row select { min-width: 0; max-width: 100%; flex: 1; font: inherit; padding: 4px 6px; }
+  .auto-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
+    border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    font-family: inherit; transition: all 0.15s;
+    background: #f8fafc; color: #172033; border: 1.5px solid #b7c4d6;
+  }
+  .auto-btn:hover:not(:disabled) { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
+  .auto-btn[aria-pressed="true"] { background: #047857; color: white; border-color: #047857; }
+  .auto-btn:disabled { opacity: 1; cursor: not-allowed; background: #e2e8f0; color: #334155; }
+  .btn-primary {
+    padding: 10px 18px; background: #1d4ed8;
+    color: white; font-weight: 600; font-size: 0.88rem; border: none;
+    border-radius: 8px; cursor: pointer; font-family: inherit;
+  }
+  .btn-primary:hover:not(:disabled) { background: #1e40af; }
+  .btn-primary:disabled { opacity: 1; cursor: not-allowed; background: #cbd5e1; color: #334155; }
+  .btn-secondary {
+    padding: 9px 16px; background: white; color: #1d4ed8; font-weight: 700;
+    font-size: 0.85rem; border: 1.5px solid #93b4e8; border-radius: 8px;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-secondary:hover:not(:disabled) { background: #eff6ff; border-color: #2563eb; }
+  .btn-secondary:disabled { opacity: 1; cursor: not-allowed; background: #e2e8f0; color: #334155; border-color: #b7c4d6; }
+  .btn-danger {
+    padding: 9px 16px; background: #fef2f2; color: #991b1b; font-weight: 700;
+    font-size: 0.85rem; border: 1.5px solid #ef4444; border-radius: 8px;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-danger:hover:not(:disabled) { background: #fee2e2; border-color: #ef4444; }
+  .btn-danger:disabled { opacity: 1; cursor: not-allowed; background: #e2e8f0; color: #334155; border-color: #b7c4d6; }
+  .form-input {
+    width: 100%; padding: 10px 14px; border: 1.5px solid #b7c4d6;
+    border-radius: 8px; font-size: 0.9rem; font-family: inherit;
+    outline: none; background: white; color: #1e293b;
+  }
+  .form-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.16); }
+  .estado { font-size: 0.8rem; color: #334155; margin: 0; }
+  .class-finished-banner {
+    display: none; background: #f0fdf4; border: 1.5px solid #86efac;
+    border-radius: 12px; padding: 14px; font-size: 0.85rem; color: #14532d;
+  }
+  .class-finished-banner.visible { display: block; }
+  .class-finished-banner a { color: #047857; font-weight: 600; }
+  .feedback-report { margin-top: 10px; color: #1e293b; }
+  .feedback-report h3 { font-size: 0.85rem; margin: 0 0 6px; color: #78350f; }
+  .feedback-report ol { margin: 0; padding-left: 20px; }
+  .feedback-report li { margin: 0 0 8px; }
+  .feedback-report .meta { font-weight: 600; }
+  .feedback-report .dicho { display: block; color: #475569; font-size: 0.78rem; }
+  .status-bar {
+    min-height: 38px; background: white; border-top: 1px solid #d7e0ec;
+    display: flex; align-items: center; padding: 6px 16px; gap: 16px; flex-wrap: wrap;
+  }
+  .status-item { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #334155; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+  .status-dot.green { background: #059669; }
+  .status-dot.blue { background: #2563eb; }
+  #avisos {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  #errores {
+    border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; font-weight: 600;
+    border: 2px solid #b91c1c; background: #fef2f2; color: #991b1b;
+    margin: 12px 16px 0;
+  }
+  #errores:empty { display: none; }
+  .feedback-alert {
+    display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px;
+    padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; line-height: 1.35;
+    background: #fffbeb; color: #78350f; border: 1px solid #fcd34d;
+  }
+  .feedback-alert[hidden] { display: none; }
+  .feedback-alert p { margin: 0; flex: 1; }
+  .feedback-alert button {
+    border: 0; background: transparent; color: #78350f; font-size: 0.78rem;
+    font-weight: 600; cursor: pointer; text-decoration: underline; padding: 0;
+  }
+</style>
+</head>
+<body>
+<a class="saltar" href="#principal">Saltar al contenido principal</a>
+<header class="app-header">
+  <h1 class="logo">Cognitive <span>Agent</span></h1>
+  <label class="sr-only" for="session-title-input" hidden>Título de la sesión</label>
+  <input type="text" id="session-title-input" class="session-title-input"
+         placeholder="Título de la sesión (opcional)" maxlength="200" disabled hidden>
+  <span class="header-spacer"></span>
+  <span class="header-key" id="header-session-key"></span>
+</header>
+<div>
+  <div id="avisos" role="status"></div>
+  <div id="errores" role="alert"></div>
+</div>
+<main id="principal">
+  <div class="dashboard-body">
+    <section class="slide-panel">
+      <h2 class="section-label" id="t-presentacion">Presentación</h2>
+      <div class="upload-zone" id="upload-zone">
+        <p class="upload-text" id="upload-text">Selecciona o arrastra tu PDF</p>
+        <label class="sr-only" for="pdf-input">Archivo PDF de la presentación</label>
+        <input type="file" accept="application/pdf" id="pdf-input" disabled>
+        <p class="upload-hint">Solo archivos PDF</p>
+      </div>
+      <button class="btn-primary" id="btn-iniciar" type="button">Iniciar sesión</button>
+      <div>
+        <div class="slide-viewer" id="slide-viewer">
+          <img id="slide-img" style="display:none;" alt="Vista previa de la diapositiva actual">
+          <div class="slide-placeholder" id="slide-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <p>Sin presentación</p>
+          </div>
+          <div class="pointer-dot" id="pointer-dot"></div>
+          <div class="bbox-layer" id="bbox-layer"></div>
+          <button class="fullscreen-btn" id="btn-fullscreen" type="button" disabled
+                  aria-label="Mostrar diapositiva a pantalla completa"
+                  title="Mostrar diapositiva a pantalla completa">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>
+            </svg>
+          </button>
+          <button class="fullscreen-slide-btn fullscreen-prev" id="btn-fullscreen-prev" type="button"
+                  disabled aria-label="Diapositiva anterior">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+          <button class="fullscreen-slide-btn fullscreen-next" id="btn-fullscreen-next" type="button"
+                  disabled aria-label="Diapositiva siguiente">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </button>
+          <p class="fullscreen-slide-label" id="fullscreen-slide-label" aria-live="polite"></p>
+        </div>
+        <div style="margin-top:10px;overflow-wrap:anywhere;">
+          <p class="estado">Coordenadas: origen en la esquina superior izquierda; X hacia la derecha, Y hacia abajo (0–1). Los píxeles corresponden a la imagen de la diapositiva.</p>
+          <p class="estado" id="slide-click-coordinates" role="status">Clic: sin selección en esta diapositiva.</p>
+          <p class="estado" id="slide-gesture-coordinates">Gesto: calibra la pizarra para ver las coordenadas estimadas.</p>
+        </div>
+        <div class="slide-nav" style="margin-top:10px;">
+          <button class="nav-btn" id="btn-prev" type="button" disabled aria-label="Diapositiva anterior">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <p class="slide-label" id="slide-label" role="status" aria-live="polite">Sin PDF</p>
+          <button class="nav-btn" id="btn-next" type="button" disabled aria-label="Diapositiva siguiente">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button class="btn-secondary" id="btn-proyectar" type="button" disabled style="margin-left:auto;"
+                  title="Abre una ventana solo con la diapositiva para el proyector. Los avisos y el chat se quedan en esta página.">
+            Abrir ventana de proyección
+          </button>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <h3 class="section-label" style="margin:0;">Descripción de la diapositiva</h3>
+          <div class="description-actions">
+            <button class="copy-html-btn" id="copy-html-btn" type="button" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="copy-html-label">Copiar HTML</span>
+            </button>
+            <button class="bbox-debug-btn" id="bbox-debug-btn" type="button" aria-pressed="false">Ver cajas</button>
+          </div>
+        </div>
+        <div class="description-box empty" id="slide-description">Sin descripción precomputada.</div>
+      </div>
+      <div>
+        <button class="accordion-toggle" id="precompute-toggle" type="button"
+                aria-expanded="false" aria-controls="precompute-body">
+          <span>Preprocesado de diapositivas</span>
+          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="accordion-body" id="precompute-body">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <div class="progress-bar-track" style="flex:1;" role="progressbar" id="precompute-bar"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="precompute-status-text">
+              <div class="progress-bar-fill" style="width:0%"></div>
+            </div>
+            <span id="precompute-pct" style="font-size:0.78rem;color:#475569;font-weight:600;">0%</span>
+          </div>
+          <p class="estado" id="precompute-status-text">Sin presentación cargada.</p>
+          <button class="btn-secondary" id="btn-reintentar" type="button" disabled>Reintentar errores</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding-top:4px;flex-wrap:wrap;">
+        <p class="estado" id="class-status-text" style="flex:1;">Sin sesión iniciada.</p>
+        <button class="btn-danger" id="btn-finalizar" type="button" disabled>Finalizar clase</button>
+      </div>
+      <div class="class-finished-banner" id="class-finished-banner">
+        Clase finalizada.
+        <div class="feedback-report" id="feedback-report" hidden></div>
+      </div>
+    </section>
+    <section class="assistant-panel">
+      <h2 class="section-label" id="t-asistente">Asistente</h2>
+      <div class="feedback-alert" id="feedback-alert" role="status" aria-live="polite" hidden>
+        <p id="feedback-alert-text"></p>
+        <button type="button" id="feedback-alert-close">Ocultar</button>
+      </div>
+      <ul class="messages-area" id="messages-area" role="log" aria-live="polite" aria-label="Actividad de la clase">
+        <li class="empty-chat" id="empty-chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          <p>Las respuestas del asistente aparecen aquí.</p>
+          <p style="color:#334155;font-size:0.78rem;">
+            Graba una frase o escríbela debajo para activar el asistente.
+          </p>
+        </li>
+      </ul>
+      <div class="input-area">
+        <label class="text-message-label" for="text-message-input">Mensaje del profesor</label>
+        <form class="text-message-form" id="text-message-form">
+          <input class="text-message-input" id="text-message-input" type="text"
+                 maxlength="2000" autocomplete="off" disabled
+                 placeholder="Escribe lo que quieres explicar…">
+          <button class="btn-primary" id="send-text-btn" type="submit" disabled>Enviar</button>
+        </form>
+        <p class="text-message-status" id="text-message-status" role="status" aria-live="polite"></p>
+        <div class="controls-row">
+          <button class="auto-btn" id="auto-btn" type="button" disabled aria-pressed="false">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+            <span id="auto-btn-text">Comenzar grabación</span>
+          </button>
+          <div style="flex:1;"></div>
+          <span class="estado" id="auto-status"></span>
+        </div>
+        <div class="mic-row">
+          <label for="mic-select">Micrófono</label>
+          <select id="mic-select"><option value="">Predeterminado del sistema</option></select>
+        </div>
+      </div>
+      <section aria-labelledby="gesture-title" style="border-top:1px solid #e2e8f0;padding-top:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <h2 class="section-label" id="gesture-title">Cámara · detección de apuntado</h2>
+          <button class="btn-secondary" id="gesture-toggle" type="button" aria-pressed="false">Activar cámara</button>
+        </div>
+        <label for="gesture-camera">Cámara para los gestos</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="gesture-camera" style="min-width:0;max-width:100%;flex:1;"><option value="">Automática: cámara USB</option></select>
+          <button class="btn-secondary" id="gesture-refresh-cameras" type="button">Actualizar cámaras</button>
+        </div>
+        <p class="estado" id="gesture-camera-status">Se dará prioridad a la cámara cuyo nombre contenga USB.</p>
+        <div style="position:relative;width:100%;aspect-ratio:4/3;margin:10px auto;background:#0f172a;border-radius:10px;overflow:hidden;">
+          <video id="gesture-video" autoplay muted playsinline aria-label="Cámara del profesor" style="width:100%;height:100%;object-fit:contain;"></video>
+          <canvas id="gesture-overlay" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;"></canvas>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-secondary" id="gesture-calibrate" type="button" disabled>Calibrar pizarra</button>
+          <button class="btn-secondary" id="gesture-reset-board" type="button" disabled>Borrar calibración</button>
+        </div>
+        <p class="estado" id="gesture-calibration-status" role="status">Activa la cámara y marca las cuatro esquinas de la diapositiva proyectada, no las de toda la pizarra.</p>
+        <p class="estado">La cámara se muestra sin espejo para leer la proyección. Mantén fija la cámara y la proyección; recalibra si se mueven. Las coordenadas del gesto son una estimación 2D: dedo sobre la proyección o cruce del rayo con su borde.</p>
+        <p class="estado" id="gesture-status" role="status">Cámara desactivada.</p>
+      </section>
+    </section>
+  </div>
+</main>
+<footer class="status-bar">
+  <div class="status-item">
+    <span class="status-dot" id="conn-dot"></span>
+    <span>Conexión: <span id="conn-label">sin conectar</span></span>
+  </div>
+  <div class="status-item">
+    <span class="status-dot blue"></span>
+    <span id="shared-status-label"></span>
+  </div>
+</footer>
+<script src="/static/events-polling.js?v=20261025">
+</script>
+<script type="module" src="/static/teacher-media.js?v=20261112">
+</script>
+<script type="module" src="/static/slide-coordinates.js?v=20261114">
+</script>
+<script>
+'use strict';
+const DEFAULT_SUBJECT = 'software_engineering';
+const EVENT_OWNER_KEY = 'cognitive-agent-teacher-event-owner';
+const App = {
+  sessionId: null, slideIndex: 0, slideCount: 0,
+  slideDescriptionHtml: '',
+  autoMode: false, stream: null,
+  events: null, eventOwnerToken: null,
+  precomputeTimer: null, tituloTimer: null,
+  ultimoFoco: null,
+  tituloRemoto: '', tituloSyncTimer: null,
+};
+const $ = (id) => document.getElementById(id);
+const avisar = (m) => { $('avisos').textContent = m || ''; };
+const fallar = (m) => {
+  $('errores').textContent = m || '';
+  if (m) {
+    $('errores').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setTimeout(() => { $('errores').textContent = ''; }, 12000);
+  }
+};
+async function api(metodo, ruta, cuerpo) {
+  const o = { method: metodo, headers: {} };
+  if (cuerpo instanceof FormData) o.body = cuerpo;
+  else if (cuerpo !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(cuerpo); }
+  let r;
+  try { r = await fetch(ruta, o); }
+  catch (error) {
+    throw new Error('No se pudo conectar con el servidor. Comprueba que este ordenador tiene Internet y usa el enlace actual del aula; el túnel temporal puede haber caducado.');
+  }
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({ detail: r.statusText }));
+    throw new Error(e.detail || r.statusText);
+  }
+  return r.status === 204 ? null : r.json();
+}
+function mensaje(rol, texto, extra) {
+  const vacio = $('empty-chat');
+  if (vacio) vacio.remove();
+  const li = document.createElement('li');
+  li.className = 'message';
+  const av = document.createElement('span');
+  av.className = 'msg-avatar ' + (rol === 'assistant' ? 'assistant' : 'user');
+  av.textContent = rol === 'assistant' ? 'IA' : 'Tú';
+  av.setAttribute('aria-hidden', 'true');
+  const b = document.createElement('div');
+  b.className = 'msg-bubble ' + rol + (extra ? ' ' + extra : '');
+  b.textContent = texto;
+  if (rol === 'assistant') { li.append(av, b); } else { li.append(b, av); }
+  $('messages-area').append(li);
+  $('messages-area').scrollTop = $('messages-area').scrollHeight;
+}
+function habilitar(activo) {
+  document.body.dataset.sessionId = activo ? App.sessionId : '';
+  ['pdf-input','auto-btn','btn-finalizar','session-title-input','text-message-input','send-text-btn','btn-proyectar']
+    .forEach((id) => { $(id).disabled = !activo; });
+  $('btn-fullscreen').disabled = !activo || !App.slideCount;
+  $('btn-fullscreen-prev').disabled = !activo || !App.slideCount || App.slideIndex === 0;
+  $('btn-fullscreen-next').disabled = !activo || !App.slideCount || App.slideIndex >= App.slideCount - 1;
+}
+function pintarDiapositiva(s) {
+  App.slideIndex = s.index; App.slideCount = s.count;
+  $('slide-label').textContent = s.label;
+  $('btn-prev').disabled = !s.count || s.index === 0;
+  $('btn-next').disabled = !s.count || s.index >= s.count - 1;
+  $('btn-fullscreen').disabled = !s.count;
+  $('btn-fullscreen-prev').disabled = !s.count || s.index === 0;
+  $('btn-fullscreen-next').disabled = !s.count || s.index >= s.count - 1;
+  $('fullscreen-slide-label').textContent = s.label;
+  const caja = $('slide-description');
+  if (s.description_ready && s.description) {
+    if (s.description_format === 'html') {
+      App.slideDescriptionHtml = s.description;
+      caja.innerHTML = s.description;
+      $('copy-html-btn').disabled = false;
+    } else {
+      App.slideDescriptionHtml = '';
+      caja.textContent = s.description;
+      $('copy-html-btn').disabled = true;
+    }
+    caja.classList.remove('empty');
+  } else {
+    App.slideDescriptionHtml = '';
+    caja.textContent = $('upload-zone').classList.contains('has-file')
+      ? 'La descripción accesible aún no está lista.'
+      : 'Modo pizarra: sin PDF, las aclaraciones usan la foto de la cámara.';
+    caja.classList.add('empty');
+    $('copy-html-btn').disabled = true;
+  }
+  if (s.count) refrescarImagen();
+  avisarProyeccion({ type: 'slide' });
+}
+async function copiarDescripcionHtml() {
+  if (!App.slideDescriptionHtml) return;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(App.slideDescriptionHtml);
+    } else {
+      const auxiliar = document.createElement('textarea');
+      auxiliar.value = App.slideDescriptionHtml;
+      auxiliar.style.position = 'fixed';
+      auxiliar.style.opacity = '0';
+      document.body.appendChild(auxiliar);
+      auxiliar.select();
+      const copiado = document.execCommand('copy');
+      auxiliar.remove();
+      if (!copiado) throw new Error('El navegador no permitió acceder al portapapeles.');
+    }
+    $('copy-html-label').textContent = 'Copiado';
+    avisar('Código HTML copiado al portapapeles.');
+    setTimeout(() => { $('copy-html-label').textContent = 'Copiar HTML'; }, 1800);
+  } catch (e) {
+    fallar('No se pudo copiar el HTML: ' + e.message);
+  }
+}
+function refrescarImagen() {
+  const img = $('slide-img'), ph = $('slide-placeholder');
+  const src = `/api/teacher/sessions/${App.sessionId}/slide/image?t=${Date.now()}`;
+  const tmp = new Image();
+  tmp.onload = () => { img.src = src; img.style.display = 'block'; ph.style.display = 'none'; };
+  tmp.onerror = () => { img.style.display = 'none'; ph.style.display = 'flex'; };
+  tmp.src = src;
+}
+async function iniciar() {
+  try {
+    const d = await api('POST', '/api/teacher/sessions', {
+      subject: DEFAULT_SUBJECT,
+      title: $('session-title-input').value,
+    });
+    App.sessionId = d.session_id;
+    App.tituloRemoto = d.title || '';
+    $('session-title-input').value = App.tituloRemoto;
+    $('header-session-key').textContent = 'Sesión ' + d.session_id.slice(0, 8);
+    $('class-status-text').textContent = 'Clase en curso.';
+    $('btn-iniciar').disabled = true;
+    $('class-finished-banner').classList.remove('visible');
+    $('feedback-report').hidden = true;
+    habilitar(true);
+    conectarEventos();
+    vigilarValoraciones(true);
+    vigilarProyeccionRemota(true);
+  } catch (e) { fallar(e.message); }
+}
+async function enviarTitulo() {
+  App.tituloTimer = null;
+  if (!App.sessionId) return;
+  const titulo = $('session-title-input').value.trim().slice(0, 200);
+  if (titulo === App.tituloRemoto) return;
+  try {
+    const d = await api('PATCH', `/api/teacher/sessions/${App.sessionId}`, { title: titulo });
+    App.tituloRemoto = d.title || '';
+  } catch (e) { fallar('No se pudo guardar el título de la sesión: ' + e.message); }
+}
+function vigilarTitulo() {
+  if (App.tituloSyncTimer) clearInterval(App.tituloSyncTimer);
+  App.tituloSyncTimer = setInterval(async () => {
+    if (!App.sessionId) return;
+    const campo = $('session-title-input');
+    if (App.tituloTimer || document.activeElement === campo) return;
+    try {
+      const d = await api('GET', `/api/teacher/sessions/${App.sessionId}`);
+      const remoto = d.title || '';
+      if (remoto === App.tituloRemoto) return;
+      App.tituloRemoto = remoto;
+      campo.value = remoto;
+      avisar('El título de la sesión ha cambiado: ' + (remoto || '(sin título)'));
+    } catch (_) {}
+  }, 2000);
+}
+async function subirPdf(archivo) {
+  if (!archivo) return;
+  const zona = $('upload-zone');
+  $('upload-text').textContent = 'Subiendo…';
+  const fd = new FormData(); fd.append('file', archivo);
+  try {
+    const d = await api('POST', `/api/teacher/sessions/${App.sessionId}/deck/upload`, fd);
+    zona.classList.add('has-file');
+    $('upload-text').textContent = archivo.name;
+    $('btn-reintentar').disabled = false;
+    pintarDiapositiva(d);
+    if(d.precompute)vigilarPreproceso();
+  } catch (e) {
+    $('upload-text').textContent = 'Error al subir el PDF';
+    fallar(e.message);
+  }
+}
+async function moverDiapositiva(delta) {
+  if (!App.sessionId) return;
+  try { pintarDiapositiva(await api('POST', `/api/teacher/sessions/${App.sessionId}/slide`, { delta })); }
+  catch (e) { fallar(e.message); }
+}
+const VAD_POR_DEFECTO = {
+  vad_energy_threshold: 0.01, vad_preroll_seconds: 0.2,
+  vad_silence_seconds: 0.8, vad_min_speech_seconds: 0.3,
+  vad_max_segment_seconds: 10.0, vad_calibration_seconds: 0.8,
+  vad_threshold_factor: 2.5,
+  vad_preview_interval_seconds: 2.0, vad_preview_window_seconds: 6.0,
+  vad_deictic_silence_seconds: 1.4,
+};
+let vadCtx = null, vadSource = null, vadNode = null;
+let vadFlush = null;
+let audioUploadChain = Promise.resolve();
+function codificarWav(muestras, frecuencia) {
+  const n = muestras.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const txt = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE');
+  txt(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, frecuencia, true); v.setUint32(28, frecuencia * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, 'data'); v.setUint32(40, n * 2, true);
+  let off = 44;
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-1, Math.min(1, muestras[i]));
+    v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    off += 2;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+async function enviarSegmento(muestras, frecuencia, sessionId, terminadaEn) {
+  const fd = new FormData();
+  fd.append('file', codificarWav(muestras, frecuencia), 'segmento.wav');
+  if (terminadaEn) fd.append('ended_at', String(terminadaEn));
+  try {
+    await api('POST', `/api/teacher/sessions/${sessionId}/audio`, fd);
+    if (App.autoMode) $('auto-status').textContent = 'Escuchando…';
+  } catch (e) {
+    $('auto-status').textContent = 'Error al enviar el audio';
+    fallar('No se pudo transcribir: ' + e.message);
+  }
+}
+async function enviarPrevisualizacion(muestras, frecuencia, sessionId) {
+  const fd = new FormData();
+  fd.append('file', codificarWav(muestras, frecuencia), 'preview.wav');
+  return api('POST', `/api/teacher/sessions/${sessionId}/audio/preview`, fd);
+}
+function encolarSegmento(muestras, frecuencia) {
+  const sessionId = App.sessionId;
+  if (!sessionId) return;
+  const terminadaEn = Date.now();  // para medir la latencia desde el fin de la frase
+  audioUploadChain = audioUploadChain
+    .catch(() => {})
+    .then(() => enviarSegmento(muestras, frecuencia, sessionId, terminadaEn));
+}
+async function enviarTextoPrueba(event) {
+  event.preventDefault();
+  if (!App.sessionId) return;
+  const campo = $('text-message-input');
+  const boton = $('send-text-btn');
+  const estado = $('text-message-status');
+  const texto = campo.value.trim();
+  if (!texto) {
+    estado.textContent = 'Escribe un mensaje antes de enviarlo.';
+    campo.focus();
+    return;
+  }
+  campo.disabled = true;
+  boton.disabled = true;
+  estado.textContent = 'Procesando mensaje…';
+  try {
+    const d = await api(
+      'POST',
+      `/api/teacher/sessions/${App.sessionId}/transcript`,
+      { text: texto },
+    );
+    campo.value = '';
+    estado.textContent = d.detected
+      ? 'Referencia visual detectada. Generando aclaración…'
+      : 'Mensaje procesado.';
+  } catch (e) {
+    estado.textContent = 'No se pudo enviar el mensaje.';
+    fallar('No se pudo procesar el texto: ' + e.message);
+  } finally {
+    const activa = Boolean(App.sessionId) && !$('btn-finalizar').disabled;
+    campo.disabled = !activa;
+    boton.disabled = !activa;
+    if (activa) campo.focus();
+  }
+}
+function arrancarVad(cfg) {
+  vadCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const frecuencia = vadCtx.sampleRate;
+  vadSource = vadCtx.createMediaStreamSource(App.stream);
+  vadNode = vadCtx.createScriptProcessor(2048, 1, 1);
+  const prerollObjetivo = Math.round(cfg.vad_preroll_seconds * frecuencia);
+  const maxMuestras = Math.round(cfg.vad_max_segment_seconds * frecuencia);
+  const minMuestras = Math.round(cfg.vad_min_speech_seconds * frecuencia);
+  const intervaloPreview = Math.round(
+    Math.max(0.5, cfg.vad_preview_interval_seconds) * frecuencia
+  );
+  const ventanaPreview = Math.round(
+    Math.max(cfg.vad_preview_interval_seconds, cfg.vad_preview_window_seconds) * frecuencia
+  );
+  const silencioDeixis = Math.max(
+    cfg.vad_silence_seconds,
+    cfg.vad_deictic_silence_seconds,
+  );
+  let preroll = [], prerollLen = 0;
+  let voz = [], vozLen = 0;
+  let hablando = false, silencio = 0;
+  let calibracion = Math.ceil(cfg.vad_calibration_seconds * frecuencia / 2048);
+  let calAcum = 0, calN = 0;
+  let umbral = cfg.vad_energy_threshold;
+  let previewEnCurso = false, deixisPendiente = false, versionSegmento = 0;
+  let proximaPreview = intervaloPreview;
+  const copiarUltimasMuestras = (trozos, total, limite) => {
+    const longitud = Math.min(total, limite);
+    const resultado = new Float32Array(longitud);
+    let destino = longitud;
+    for (let i = trozos.length - 1; i >= 0 && destino > 0; i--) {
+      const trozo = trozos[i];
+      const cantidad = Math.min(trozo.length, destino);
+      destino -= cantidad;
+      resultado.set(trozo.subarray(trozo.length - cantidad), destino);
+    }
+    return resultado;
+  };
+  const solicitarPreview = () => {
+    if (previewEnCurso || vozLen < minMuestras || !App.sessionId) return false;
+    const version = versionSegmento;
+    const sessionId = App.sessionId;
+    const muestras = copiarUltimasMuestras(voz, vozLen, ventanaPreview);
+    previewEnCurso = true;
+    enviarPrevisualizacion(muestras, frecuencia, sessionId)
+      .then((resultado) => {
+        if (version !== versionSegmento || !hablando || !App.autoMode) return;
+        if (resultado.detected) {
+          deixisPendiente = true;
+          $('auto-status').textContent = 'Referencia detectada; esperando fin de frase…';
+        }
+      })
+      .catch(() => {})
+      .finally(() => { previewEnCurso = false; });
+    return true;
+  };
+  const guardarPreroll = (trozo) => {
+    preroll.push(trozo); prerollLen += trozo.length;
+    while (prerollLen > prerollObjetivo && preroll.length > 1) {
+      prerollLen -= preroll[0].length; preroll.shift();
+    }
+  };
+  const cerrarSegmento = () => {
+    if (vozLen === 0) return;
+    const seg = new Float32Array(vozLen);
+    let o = 0;
+    for (const t of voz) { seg.set(t, o); o += t.length; }
+    voz = []; vozLen = 0;
+    versionSegmento++;
+    deixisPendiente = false;
+    proximaPreview = intervaloPreview;
+    if (seg.length < minMuestras) return;
+    $('auto-status').textContent = 'Frase enviada, transcribiendo…';
+    encolarSegmento(seg, frecuencia);
+  };
+  vadFlush = () => {
+    hablando = false;
+    silencio = 0;
+    cerrarSegmento();
+  };
+  vadNode.onaudioprocess = (ev) => {
+    if (!App.autoMode) return;
+    const trozo = new Float32Array(ev.inputBuffer.getChannelData(0));
+    const seg = trozo.length / frecuencia;
+    let suma = 0;
+    for (let i = 0; i < trozo.length; i++) suma += trozo[i] * trozo[i];
+    const rms = Math.sqrt(suma / trozo.length);
+    if (calibracion > 0) {
+      calibracion--;
+      if (rms < cfg.vad_energy_threshold) {
+        calAcum += rms;
+        calN++;
+      }
+      if (calibracion === 0 && calN > 0 && !hablando) {
+        umbral = Math.max(cfg.vad_energy_threshold,
+                          (calAcum / calN) * cfg.vad_threshold_factor);
+      }
+    }
+    if (rms >= umbral) {
+      if (!hablando) {
+        hablando = true; silencio = 0;
+        voz = preroll.slice(); vozLen = prerollLen;
+        deixisPendiente = false;
+        proximaPreview = intervaloPreview;
+        $('auto-status').textContent = 'Voz detectada…';
+      }
+      voz.push(trozo); vozLen += trozo.length; silencio = 0;
+    } else if (hablando) {
+      voz.push(trozo); vozLen += trozo.length; silencio += seg;
+      const silencioObjetivo = deixisPendiente ? silencioDeixis : cfg.vad_silence_seconds;
+      if (silencio >= silencioObjetivo) {
+        hablando = false; silencio = 0; cerrarSegmento();
+      }
+    }
+    if (hablando && vozLen >= proximaPreview && solicitarPreview()) {
+      while (proximaPreview <= vozLen) proximaPreview += intervaloPreview;
+    }
+    if (hablando && vozLen >= maxMuestras) cerrarSegmento();
+    guardarPreroll(trozo);
+  };
+  vadSource.connect(vadNode);
+  const mudo = vadCtx.createGain();
+  mudo.gain.value = 0;
+  vadNode.connect(mudo);
+  mudo.connect(vadCtx.destination);
+}
+function pararVad() {
+  if (vadFlush) {
+    const flush = vadFlush;
+    vadFlush = null;
+    flush();
+  }
+  try { if (vadNode) vadNode.disconnect(); } catch (_) {}
+  try { if (vadSource) vadSource.disconnect(); } catch (_) {}
+  try { if (vadCtx) vadCtx.close(); } catch (_) {}
+  vadNode = vadSource = vadCtx = null;
+}
+async function alternarAuto() {
+  if(window.RemoteClassroomAudio) {
+    if(!App.sessionId)return;
+    try{App.autoMode=await window.RemoteClassroomAudio.toggle(App.sessionId);}
+    catch(error){fallar(error.message);}
+    return;
+  }
+  const btn = $('auto-btn');
+  if (App.autoMode) {
+    App.autoMode = false;
+    pararVad();
+    if (App.stream) { App.stream.getTracks().forEach((t) => t.stop()); App.stream = null; }
+    btn.setAttribute('aria-pressed', 'false');
+    $('auto-btn-text').textContent = 'Comenzar grabación';
+    $('auto-status').textContent = '';
+    $('mic-select').disabled = false;
+    registrarAccionProfesor('microfono_desactivado');
+    avisar('Modo automático detenido. El micrófono está apagado.');
+    return;
+  }
+  const elegido = $('mic-select').value;
+  try {
+    App.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { ...(elegido ? { deviceId: { exact: elegido } } : {}),
+               echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (e) {
+    fallar('No se pudo acceder al micrófono: ' + e.message +
+      (elegido ? ' Prueba con «Predeterminado del sistema».' : ''));
+    return;
+  }
+  listarMicrofonos().catch(() => {});
+  $('mic-select').disabled = true;
+  registrarAccionProfesor('microfono_activado',
+    App.stream.getAudioTracks()[0]?.label || 'predeterminado');
+  let cfg = VAD_POR_DEFECTO;
+  try {
+    const d = await api('GET', '/api/config/audio');
+    cfg = Object.assign({}, VAD_POR_DEFECTO, d);
+    if (d.stt_available === false) {
+      fallar(`La transcripción (${d.stt_provider}) no está configurada: se grabará ` +
+             'pero no se convertirá a texto.');
+    }
+  } catch (_) {  }
+  App.autoMode = true;
+  btn.setAttribute('aria-pressed', 'true');
+  $('auto-btn-text').textContent = 'Grabando...';
+  $('auto-status').textContent = 'Calibrando el ruido del aula…';
+  arrancarVad(cfg);
+  avisar('Modo automático activado. Se transcribirá cada frase al detectar una pausa.');
+}
+// Micrófono de este equipo: los nombres aparecen tras conceder el permiso una vez.
+async function listarMicrofonos() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  const select = $('mic-select'), previo = select.value;
+  const lista = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  select.replaceChildren(new Option('Predeterminado del sistema', ''));
+  lista.forEach((d, i) => {
+    if (d.deviceId === 'default' || d.deviceId === 'communications') return;
+    select.add(new Option(d.label || `Micrófono ${i + 1}`, d.deviceId));
+  });
+  if ([...select.options].some((o) => o.value === previo)) select.value = previo;
+}
+listarMicrofonos().catch(() => {});
+navigator.mediaDevices?.addEventListener?.('devicechange', () => listarMicrofonos().catch(() => {}));
+// Evidencias para /revision: qué activó el profesor y cuándo.
+function registrarAccionProfesor(action, detail = '') {
+  if (!App.sessionId) return;
+  fetch(`/api/evidence/sessions/${App.sessionId}/teacher`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, detail: String(detail).slice(0, 200) }),
+  }).catch(() => {});
+}
+window.registrarAccionProfesor = registrarAccionProfesor;
+// Aviso discreto cuando los alumnos pulsan mucho "No entendi" (umbral en config feedback).
+async function revisarValoraciones() {
+  if (!App.sessionId) return;
+  let d;
+  try { d = await api('GET', `/api/teacher/sessions/${App.sessionId}/feedback`); }
+  catch (_) { return; }
+  const caja = $('feedback-alert');
+  if (!d.alert || d.total <= (App.feedbackOcultado || 0)) { caja.hidden = true; return; }
+  const minutos = Math.round((d.window_seconds || 120) / 60);
+  const texto = (d.last_clarification_text || '').trim();
+  const corto = texto.length > 90 ? texto.slice(0, 90) + '…' : texto;
+  $('feedback-alert-text').textContent =
+    `${d.recent} avisos de «No entendí» en los últimos ${minutos} min.` +
+    (corto ? ` Última aclaración: «${corto}». Quizá convenga explicarlo de otra forma.` : '');
+  App.feedbackTotal = d.total;
+  caja.hidden = false;
+}
+function vigilarValoraciones(activo) {
+  if (App.feedbackTimer) { clearInterval(App.feedbackTimer); App.feedbackTimer = null; }
+  $('feedback-alert').hidden = true;
+  App.feedbackOcultado = 0;
+  if (activo) App.feedbackTimer = setInterval(revisarValoraciones, 5000);
+}
+$('feedback-alert-close').addEventListener('click', () => {
+  App.feedbackOcultado = App.feedbackTotal || 0;
+  $('feedback-alert').hidden = true;
+});
+// Al terminar la clase: aclaraciones marcadas como "No entendi", con su diapositiva.
+async function mostrarResumenValoraciones(sid) {
+  const caja = $('feedback-report');
+  caja.replaceChildren();
+  let d;
+  try { d = await api('GET', `/api/teacher/sessions/${sid}/feedback/report`); }
+  catch (_) { caja.hidden = true; return; }
+  caja.hidden = false;
+  // Una lista por tipo de marca: «No entendí» y «Revisar luego» (esta no avisa en clase).
+  const bloque = (vacio, cabecera, items, etiquetaVeces) => {
+    const titulo = document.createElement('h3');
+    if (!items.length) { titulo.textContent = vacio; caja.append(titulo); return; }
+    titulo.textContent = cabecera;
+    const lista = document.createElement('ol');
+    for (const it of items) {
+      const li = document.createElement('li');
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const donde = it.source === 'pizarra' ? 'Pizarra' : `Diapositiva ${it.slide_number}`;
+      meta.textContent = `${donde} (${etiquetaVeces(it)}): `;
+      li.append(meta, document.createTextNode(`«${it.clarification_text}»`));
+      if (it.trigger_fragment) {
+        const dicho = document.createElement('span');
+        dicho.className = 'dicho';
+        dicho.textContent = `Dijiste: «${it.trigger_fragment}»`;
+        li.append(dicho);
+      }
+      lista.append(li);
+    }
+    caja.append(titulo, lista);
+  };
+  bloque('Nadie marcó «No entendí» en esta clase.', 'No se entendieron estas aclaraciones:', d.items,
+    (it) => (it.count === 1 ? '1 vez' : `${it.count} veces`) + (it.students > 1 ? `, ${it.students} alumnos` : ''));
+  const revisar = d.review_items || [];
+  if (revisar.length) {
+    bloque('', 'Los alumnos marcaron para revisar más tarde:', revisar,
+      (it) => (it.students === 1 ? '1 alumno' : `${it.students} alumnos`));
+  }
+  const partes = [];
+  if (d.items.length) partes.push(`${d.items.length} no entendidas`);
+  if (revisar.length) partes.push(`${revisar.length} para revisar`);
+  if (partes.length) avisar(`Aclaraciones marcadas por los alumnos: ${partes.join(' y ')}. El resumen está en el panel de la presentación.`);
+}
+async function finalizar() {
+  if (!App.sessionId) return;
+  try {
+    if (App.autoMode) await alternarAuto();
+    if(window.RemoteClassroomAudio)await window.RemoteClassroomAudio.stopAll(App.sessionId);
+    await audioUploadChain;
+    await api('POST', `/api/teacher/sessions/${App.sessionId}/end`);
+    if (App.eventTimer) { clearInterval(App.eventTimer); App.eventTimer = null; }
+    if (App.tituloSyncTimer) { clearInterval(App.tituloSyncTimer); App.tituloSyncTimer = null; }
+    vigilarValoraciones(false);
+    vigilarProyeccionRemota(false);
+    habilitar(false);
+    $('class-finished-banner').classList.add('visible');
+    mostrarResumenValoraciones(App.sessionId);
+    $('class-status-text').textContent = 'Clase finalizada.';
+    $('btn-iniciar').disabled = false;
+    avisar('Clase finalizada.');
+  } catch (e) { fallar(e.message); }
+}
+async function alternarPantallaCompleta() {
+  const visor = $('slide-viewer');
+  try {
+    if (document.fullscreenElement === visor) {
+      await document.exitFullscreen();
+    } else {
+      await visor.requestFullscreen();
+    }
+  } catch (e) {
+    fallar('No se pudo cambiar el modo de pantalla completa: ' + e.message);
+  }
+}
+function actualizarPantallaCompleta() {
+  const activa = document.fullscreenElement === $('slide-viewer');
+  const boton = $('btn-fullscreen');
+  const texto = activa
+    ? 'Salir de pantalla completa'
+    : 'Mostrar diapositiva a pantalla completa';
+  boton.setAttribute('aria-label', texto);
+  boton.title = texto;
+  $('pointer-dot').style.display = 'none';
+  requestAnimationFrame(dibujarCajas);
+}
+function conectarEventos() {
+  cerrarEventos();
+  App.eventOwnerToken = window.crypto?.randomUUID?.()
+    || `${Date.now()}-${Math.random()}`;
+  window.localStorage.setItem(EVENT_OWNER_KEY, App.eventOwnerToken);
+  App.events = new (window.ClassroomPollingEvents || EventSource)(`/api/sessions/${App.sessionId}/events/stream`);
+  App.events.onopen = () => {
+    $('conn-dot').className = 'status-dot green';
+    $('conn-label').textContent = 'conectado';
+  };
+  App.events.onerror = () => {
+    $('conn-dot').className = 'status-dot';
+    $('conn-label').textContent = 'reconectando';
+  };
+  const on = (name, handler) => App.events.addEventListener(name, (event) => {
+    try { handler(JSON.parse(event.data)); } catch (_) {}
+  });
+  on('TranscriptFragmentReceived', (event) => {
+    if (event.text) mensaje('user', event.text);
+  });
+  on('ClarificationReady', (event) => {
+    const confianza = typeof event.jev_probability === 'number'
+      ? `\n\n(Confianza JEV: ${Math.round(event.jev_probability * 100)}%)` : '';
+    mensaje('assistant', event.text + confianza);
+    $('shared-status-label').textContent = 'Aclaración disponible para el alumno.';
+    const estadoTexto = $('text-message-status');
+    estadoTexto.textContent = 'Aclaración generada.';
+    setTimeout(() => {
+      if (estadoTexto.textContent === 'Aclaración generada.') estadoTexto.textContent = '';
+    }, 4000);
+  });
+  on('DeicticExpressionDismissed', (event) => {
+    if (typeof event.jev_probability !== 'number') return;
+    mensaje('assistant',
+      `(No es necesaria una aclaración. Confianza JEV: ${Math.round(event.jev_probability * 100)}%)`,
+      'jev-no-clarification');
+  });
+  on('ClarificationFailed', () => {
+    $('text-message-status').textContent = 'No se pudo generar la aclaración.';
+    fallar('No se pudo generar la aclaración. Revisa el estado del sistema.');
+  });
+  on('DeicticExpressionDetected', (event) => {
+    if (event.detector !== 'alumno') return;
+    mensaje('assistant', '(El alumno ha pedido una aclaración de lo último que has explicado.)',
+      'jev-no-clarification');
+    $('shared-status-label').textContent = 'El alumno ha pedido una aclaración.';
+  });
+  on('SlideTagInserted', (event) => {
+    const n = event.slide ? event.slide.index + 1 : '?';
+    $('shared-status-label').textContent = `El alumno ha marcado la diapositiva ${n} en sus apuntes.`;
+  });
+}
+function cerrarEventos() {
+  if (App.events) App.events.close();
+  App.events = null;
+}
+function vigilarPreproceso() {
+  if (App.precomputeTimer) clearInterval(App.precomputeTimer);
+  App.precomputeTimer = setInterval(async () => {
+    try {
+      const d = await api('GET', `/api/teacher/sessions/${App.sessionId}/precompute`);
+      const p = Math.round(d.percent || 0);
+      $('precompute-bar').setAttribute('aria-valuenow', String(p));
+      $('precompute-bar').firstElementChild.style.width = p + '%';
+      $('precompute-pct').textContent = p + '%';
+      $('precompute-status-text').textContent = d.status;
+      if (d.complete) {
+        clearInterval(App.precomputeTimer); App.precomputeTimer = null;
+        pintarDiapositiva(await api('GET', `/api/teacher/sessions/${App.sessionId}`).then((d) => d.slide)
+          .catch(() => ({ index: App.slideIndex, count: App.slideCount, label: $('slide-label').textContent })));
+      }
+    } catch (_) {}
+  }, 2500);
+}
+function throttle(fn, ms) {
+  let ultimo = 0;
+  return (...a) => { const n = Date.now(); if (n - ultimo < ms) return; ultimo = n; return fn(...a); };
+}
+const GESTO_PRIORIDAD_MS = 1500;
+let ultimoGesto = 0;
+// Canal directo con la ventana de proyección (mismo navegador): el puntero y el cambio
+// de diapositiva llegan al instante, sin esperar al servidor.
+function avisarProyeccion(mensaje) {
+  try {
+    if (!('BroadcastChannel' in window)) return;
+    window.canalProyeccion = window.canalProyeccion || new BroadcastChannel('cognitive-proyeccion');
+    window.canalProyeccion.postMessage(mensaje);
+  } catch (_) {}
+}
+// Si el profesor señala desde la ventana de proyección, el punto se ve también aquí.
+(function escucharProyeccion() {
+  try {
+    if (!('BroadcastChannel' in window)) return;
+    window.canalProyeccion = window.canalProyeccion || new BroadcastChannel('cognitive-proyeccion');
+    window.canalProyeccion.onmessage = (event) => {
+      const m = event.data || {};
+      if (m.from !== 'proyeccion') return;
+      if (m.type === 'click' && typeof m.x === 'number') {
+        window.dispatchEvent(new CustomEvent('slide-remote-click', { detail: { x: m.x, y: m.y } }));
+        return;
+      }
+      if (m.type !== 'pointer') return;
+      const punto = $('pointer-dot'), r = rectImagen();
+      if (typeof m.x !== 'number' || !r) { punto.style.display = 'none'; return; }
+      punto.style.left = (r.left + m.x * r.ancho) + 'px';
+      punto.style.top = (r.top + m.y * r.alto) + 'px';
+      punto.style.display = 'block';
+    };
+  } catch (_) {}
+})();
+// Proyección abierta en otro equipo (túnel): sus cambios llegan solo al servidor, así que
+// esta página le pregunta varias veces por segundo por la diapositiva, el punto y el clic.
+let ultimoRatonLocal = 0;
+App.remota = { timer: null, base: false, clic: 0, punto: false };
+function mostrarPuntoRemoto(p) {
+  const punto = $('pointer-dot'), r = rectImagen();
+  if (!p || !r) { if (App.remota.punto) punto.style.display = 'none'; App.remota.punto = false; return; }
+  punto.style.left = (r.left + p.x * r.ancho) + 'px';
+  punto.style.top = (r.top + p.y * r.alto) + 'px';
+  punto.style.display = 'block';
+  App.remota.punto = true;
+}
+async function revisarProyeccionRemota() {
+  if (!App.sessionId) return;
+  let d;
+  try { d = await api('GET', `/api/teacher/sessions/${App.sessionId}/projection`); } catch (_) { return; }
+  const remota = App.remota;
+  if (!remota.base) { remota.base = true; remota.clic = d.click ? d.click.at : 0; return; }
+  if (d.has_slides && typeof d.index === 'number' && d.index !== App.slideIndex) {
+    try { pintarDiapositiva((await api('GET', `/api/teacher/sessions/${App.sessionId}`)).slide); } catch (_) {}
+  }
+  if (d.click && d.click.at !== remota.clic) {
+    remota.clic = d.click.at;
+    window.dispatchEvent(new CustomEvent('slide-remote-click', { detail: { x: d.click.x, y: d.click.y } }));
+  }
+  // El punto del gesto ya tiene su propia marca; aquí solo el ratón de la proyección.
+  if (Date.now() - ultimoRatonLocal > 1000) {
+    mostrarPuntoRemoto(d.pointer && d.pointer.source === 'mouse' ? d.pointer : null);
+  }
+}
+function vigilarProyeccionRemota(activo) {
+  if (App.remota.timer) { clearInterval(App.remota.timer); App.remota.timer = null; }
+  App.remota.base = false;
+  if (activo) App.remota.timer = setInterval(revisarProyeccionRemota, 400);
+}
+const enviarPuntero = throttle((x, y, source = 'mouse') => {
+  if (!App.sessionId) return;
+  api('POST', `/api/teacher/sessions/${App.sessionId}/pointer`, { x, y, source }).catch(() => {});
+}, 150);
+window.addEventListener('gesture-slide-point', (e) => {
+  const { point } = e.detail;
+  if (!point || $('slide-img').style.display === 'none') return;
+  ultimoGesto = Date.now();
+  avisarProyeccion({ type: 'pointer', x: point.x, y: point.y, source: 'gesture' });
+  enviarPuntero(point.x, point.y, 'gesture');
+});
+window.addEventListener('slide-pointer-click', (event) => {
+  if (!App.sessionId) return;
+  const { x, y } = event.detail;
+  api('POST', `/api/teacher/sessions/${App.sessionId}/pointer`, { x, y }).catch(() => {});
+});
+$('slide-viewer').addEventListener('mousemove', (e) => {
+  ultimoRatonLocal = Date.now();
+  const img = $('slide-img');
+  if (!img || img.style.display === 'none') return;
+  if (e.target.closest && e.target.closest('button')) {
+    $('pointer-dot').style.display = 'none';
+    avisarProyeccion({ type: 'pointer', x: null });
+    return;
+  }
+  const r = rectImagen();
+  if (!r) return;
+  const base = $('slide-viewer').getBoundingClientRect();
+  const localX = e.clientX - base.left, localY = e.clientY - base.top;
+  const x = (localX - r.left) / r.ancho, y = (localY - r.top) / r.alto;
+  if (x < 0 || x > 1 || y < 0 || y > 1) { avisarProyeccion({ type: 'pointer', x: null }); return; }
+  const punto = $('pointer-dot');
+  punto.style.display = 'block';
+  punto.style.left = localX + 'px';
+  punto.style.top = localY + 'px';
+  if (Date.now() - ultimoGesto > GESTO_PRIORIDAD_MS) {
+    avisarProyeccion({ type: 'pointer', x, y, source: 'mouse' });
+    enviarPuntero(x, y);
+  }
+});
+$('slide-viewer').addEventListener('mouseleave', () => {
+  $('pointer-dot').style.display = 'none';
+  avisarProyeccion({ type: 'pointer', x: null });
+});
+$('btn-iniciar').addEventListener('click', iniciar);
+$('pdf-input').addEventListener('change', (e) => subirPdf(e.target.files[0]));
+$('btn-prev').addEventListener('click', () => moverDiapositiva(-1));
+$('btn-next').addEventListener('click', () => moverDiapositiva(1));
+$('btn-fullscreen-prev').addEventListener('click', () => moverDiapositiva(-1));
+$('btn-fullscreen-next').addEventListener('click', () => moverDiapositiva(1));
+$('btn-fullscreen').addEventListener('click', alternarPantallaCompleta);
+// Ventana de proyección: solo la diapositiva y el puntero, para el proyector en modo
+// «Extender». Así los avisos de «No entendí» y el chat no los ve la clase.
+$('btn-proyectar').addEventListener('click', () => {
+  const ventana = window.open('/proyeccion', 'cognitive-proyeccion', 'popup,width=1024,height=640');
+  if (!ventana) {
+    fallar('El navegador ha bloqueado la ventana. Permite las ventanas emergentes para esta página o abre http://localhost:7870/proyeccion en otra ventana.');
+    return;
+  }
+  ventana.focus();
+  avisar('Arrastra la ventana nueva a la pantalla del proyector y pulsa F para verla a pantalla completa. Esta página queda solo en tu pantalla.');
+});
+document.addEventListener('fullscreenchange', actualizarPantallaCompleta);
+$('copy-html-btn').addEventListener('click', copiarDescripcionHtml);
+$('text-message-form').addEventListener('submit', enviarTextoPrueba);
+$('auto-btn').addEventListener('click', alternarAuto);
+$('btn-finalizar').addEventListener('click', finalizar);
+$('btn-reintentar').addEventListener('click', async () => {
+  try { await api('POST', `/api/teacher/sessions/${App.sessionId}/precompute/retry`); vigilarPreproceso(); avisar('Reintentando las diapositivas con error.'); }
+  catch (e) { fallar(e.message); }
+});
+$('session-title-input').addEventListener('input', () => {
+  if (App.tituloTimer) clearTimeout(App.tituloTimer);
+  App.tituloTimer = setTimeout(enviarTitulo, 600);
+});
+$('session-title-input').addEventListener('blur', () => {
+  if (App.tituloTimer) { clearTimeout(App.tituloTimer); enviarTitulo(); }
+});
+const bboxDebugActivo = () => $('bbox-debug-btn').getAttribute('aria-pressed') === 'true';
+function rectImagen() {
+  const img = $('slide-img');
+  if (!img || img.style.display === 'none' || !img.naturalWidth) return null;
+  const caja = img.getBoundingClientRect();
+  const base = $('slide-viewer').getBoundingClientRect();
+  const escala = Math.min(caja.width / img.naturalWidth, caja.height / img.naturalHeight);
+  const ancho = img.naturalWidth * escala, alto = img.naturalHeight * escala;
+  return {
+    left: (caja.left - base.left) + (caja.width - ancho) / 2,
+    top: (caja.top - base.top) + (caja.height - alto) / 2,
+    ancho, alto,
+  };
+}
+const BBOX_CLASE = {
+  'model-id': 'exacta', 'text': 'exacta', 'visual-order': 'exacta',
+  'text-union': 'derivada', 'children': 'derivada',
+  'inherited': 'aproximada', 'page': 'aproximada', 'visual-region': 'aproximada',
+};
+function dibujarCajas() {
+  const capa = $('bbox-layer');
+  capa.innerHTML = '';
+  capa.classList.toggle('on', bboxDebugActivo());
+  if (!bboxDebugActivo()) return;
+  const r = rectImagen();
+  if (!r) return;
+  const bloques = $('slide-description').querySelectorAll('[data-bbox]');
+  bloques.forEach((bloque, i) => {
+    const n = bloque.getAttribute('data-bbox').split(',').map(Number);
+    if (n.length !== 4 || n.some(isNaN)) return;
+    const [x0, y0, x1, y1] = n;
+    const div = document.createElement('div');
+    div.className = 'bbox-rect ' + (BBOX_CLASE[bloque.getAttribute('data-bbox-source')] || '');
+    div.style.left = (r.left + x0 * r.ancho) + 'px';
+    div.style.top = (r.top + y0 * r.alto) + 'px';
+    div.style.width = Math.max(2, (x1 - x0) * r.ancho) + 'px';
+    div.style.height = Math.max(2, (y1 - y0) * r.alto) + 'px';
+    const etiqueta = document.createElement('span');
+    etiqueta.textContent = bloque.getAttribute('data-element-id')
+      || bloque.getAttribute('data-element-ids') || bloque.tagName.toLowerCase();
+    div.appendChild(etiqueta);
+    capa.appendChild(div);
+    const marcar = (on) => {
+      div.classList.toggle('activa', on);
+      bloque.classList.toggle('activa', on);
+    };
+    bloque.addEventListener('mouseenter', () => marcar(true));
+    bloque.addEventListener('mouseleave', () => marcar(false));
+  });
+}
+$('bbox-debug-btn').addEventListener('click', () => {
+  const b = $('bbox-debug-btn');
+  const activo = bboxDebugActivo();
+  b.setAttribute('aria-pressed', activo ? 'false' : 'true');
+  $('slide-description').classList.toggle('bbox-debug', !activo);
+  dibujarCajas();
+  const cajas = $('slide-description').querySelectorAll('[data-bbox]').length;
+  avisar(activo ? 'Cajas ocultas.' : `Cajas visibles: ${cajas} en esta diapositiva.`);
+});
+$('slide-img').addEventListener('load', dibujarCajas);
+window.addEventListener('resize', dibujarCajas);
+$('precompute-toggle').addEventListener('click', () => {
+  const b = $('precompute-toggle'), c = $('precompute-body');
+  const abierto = b.getAttribute('aria-expanded') === 'true';
+  b.setAttribute('aria-expanded', abierto ? 'false' : 'true');
+  c.classList.toggle('open', !abierto);
+});
+['dragover', 'dragleave', 'drop'].forEach((ev) => {
+  $('upload-zone').addEventListener(ev, (e) => {
+    e.preventDefault();
+    $('upload-zone').classList.toggle('drag-over', ev === 'dragover');
+    if (ev === 'drop') {
+      const f = e.dataTransfer.files[0];
+      if (f && f.type === 'application/pdf') subirPdf(f);
+      else fallar('Solo se aceptan archivos PDF.');
+    }
+  });
+});
+async function comprobarSalud() {
+  try {
+    const r = await fetch('/readyz');
+    const d = await r.json();
+    if (d.status === 'ok') return;
+    const fallos = Object.entries(d.checks || {}).filter(([, v]) => !v.ok);
+    if (!fallos.length) return;
+    const rotos = fallos.map(([k, v]) => `${k} (${v.detail})`);
+    const claves = fallos.map(([k]) => k);
+    let consecuencia = 'Revisa la configuración y las dependencias indicadas.';
+    if (claves.length === 1 && claves[0] === 'deixis_classifier') {
+      consecuencia =
+        'El sistema seguirá utilizando las reglas de detección, pero no aplicará el segundo filtro local.';
+    } else if (claves.includes('llm')) {
+      consecuencia =
+        'No se podrán generar aclaraciones. Para probar sin credenciales, utiliza ' +
+        '<code>COGNITIVE_AGENT__LLM__PROVIDER=fake</code>.';
+    }
+    $('errores').innerHTML =
+      '<strong>El sistema no está listo del todo.</strong><br>' +
+      'Sin configurar: ' + rotos.join(', ') + '.<br>' + consecuencia;
+  } catch (_) {  }
+}
+comprobarSalud();
+window.addEventListener('storage', (event) => {
+  if (event.key !== EVENT_OWNER_KEY || event.newValue === App.eventOwnerToken) return;
+  cerrarEventos();
+  $('conn-dot').className = 'status-dot';
+  $('conn-label').textContent = 'abierto en otra pestaña';
+});
+window.addEventListener('pagehide', cerrarEventos);
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (!document.fullscreenElement && ['input','textarea','select','button'].includes(tag)) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); moverDiapositiva(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); moverDiapositiva(1); }
+});
+</script>
+</body>
+</html>

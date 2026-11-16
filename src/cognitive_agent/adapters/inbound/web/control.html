@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisión y evidencias · Pizarra</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#172033;--muted:#475569;--line:#e2e8f0;--accent:#0369a1;--ok:#047857;--bad:#b91c1c;--warn:#92400e}
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:20px 16px}
+main{max-width:1300px;margin:auto}
+h1{margin:0 0 4px;font-size:1.5rem}h2{margin:0 0 12px;font-size:1.15rem}
+.sub{color:var(--muted);margin:0 0 16px}
+section{background:var(--card);padding:18px;border-radius:12px;margin-bottom:16px;border:1px solid var(--line)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.toolbar label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);flex:1;min-width:240px}
+select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;max-width:100%}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:not-allowed}
+#status{color:var(--muted);font-size:.9rem;margin-top:10px;white-space:pre-line}
+.error{color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.card span{color:var(--muted);font-size:.82rem}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+details.item{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0}
+details.item>summary{cursor:pointer;padding:10px 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+details.item>div{padding:0 12px 12px}
+.tag{font-size:.75rem;padding:1px 8px;border-radius:999px;background:#e0f2fe;color:#075985;white-space:nowrap}
+.tag.pizarra{background:#fef3c7;color:var(--warn)}.tag.fail{background:#fee2e2;color:var(--bad)}.tag.ok{background:#dcfce7;color:var(--ok)}
+.quote{background:#f8fafc;border-left:3px solid #cbd5e1;padding:6px 10px;margin:6px 0;white-space:pre-wrap}
+pre{white-space:pre-wrap;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:.82rem;max-height:420px;overflow:auto}
+.photos{display:flex;gap:8px;flex-wrap:wrap}.photos img{max-height:220px;max-width:100%;border-radius:6px;border:1px solid var(--line)}
+.empty{color:var(--muted);font-style:italic}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:6px 0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0}
+@media (max-width:640px){body{padding:12px}.toolbar label{min-width:100%}}
+</style>
+<main>
+<h1>Revisión y evidencias</h1>
+<p class="sub">Para analizar cada clase después: latencias, aclaraciones con su prompt y su foto, lo que hizo el alumno y la conversación. No hace falta tenerla abierta durante la clase.</p>
+
+<section aria-labelledby="t-clase">
+  <h2 id="t-clase" hidden>Clase</h2>
+  <div class="toolbar">
+    <label>Clase
+      <select id="session-select"><option value="">Cargando clases…</option></select>
+    </label>
+    <button class="primary" id="download-zip" disabled>Descargar evidencias (.zip)</button>
+    <button id="download-conversation" disabled>Descargar conversación (.txt)</button>
+    <button id="refresh">Actualizar</button>
+  </div>
+  <div id="status" role="status">Comprobando conexiones…</div>
+  <p id="problem" class="error" role="alert"></p>
+</section>
+
+<section aria-labelledby="t-resumen"><h2 id="t-resumen">Resumen</h2><div id="summary" class="cards"><p class="empty">Elige una clase.</p></div></section>
+
+<section aria-labelledby="t-latencia"><h2 id="t-latencia">Latencia</h2>
+  <div class="table-wrap"><table id="latency"><thead><tr><th>Etapa</th><th class="num">n</th><th class="num">Media</th><th class="num">Mediana</th><th class="num">p90</th><th class="num">Mín.</th><th class="num">Máx.</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">En segundos. Solo cuentan las aclaraciones que llegaron a generarse; la transcripción se mide en todas las frases. «Total» va desde que el navegador del profesor cierra la frase hasta que la aclaración aparece en la pantalla del alumno; no incluye la pausa que espera el detector de voz (0,8–1,4 s). La pantalla del alumno se consulta cada segundo, así que la entrega tiene hasta 1 s de margen.</p>
+</section>
+
+<section aria-labelledby="t-aclaraciones"><h2 id="t-aclaraciones">Aclaraciones</h2><div id="clarifications"><p class="empty">Sin aclaraciones.</p></div></section>
+
+<section aria-labelledby="t-alumno"><h2 id="t-alumno">Interacciones del alumno</h2>
+  <div id="student-counts" class="cards" style="margin-bottom:12px"></div>
+  <div class="table-wrap"><table id="student"><thead><tr><th>Hora</th><th>Alumno</th><th>Acción</th><th>Aclaración</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Cada navegador del alumno aparece anonimizado (Alumno 1, Alumno 2…). Los apuntes que escribe no se registran.</p>
+</section>
+
+<section aria-labelledby="t-conversacion"><h2 id="t-conversacion">Conversación profesor–IA</h2><pre id="conversation" class="empty">Sin conversación.</pre></section>
+</main>
+<script type="module" src="/static/control.js?v=evidencias-4"></script>
+</html>

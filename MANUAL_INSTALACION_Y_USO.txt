@@ -1,0 +1,302 @@
+MANUAL DE INSTALACIÓN Y USO — COGNITIVE AGENT PIZARRA
+Versión del manual: 3 de noviembre de 2026
+
+OBJETIVO
+La plataforma transcribe al profesor, detecta expresiones deícticas y solicita una fotografía nueva de la cámara. Gemini utiliza esa foto para generar una aclaración que recibe el alumno. La página de Revisión reúne las evidencias de cada clase (latencias, prompts, fotos, interacciones del alumno y conversación) para analizarlas después.
+Este manual describe la instalación en Windows mediante Docker y el acceso desde otros portátiles sin instalar certificados.
+
+1. QUÉ ORDENADOR HACE CADA COSA
+Ordenador servidor: contiene la carpeta CognitiveAgentPizarra, ejecuta Docker y Whisper, y mantiene la conexión con Gemini y JEV.
+Ordenador de captura: tiene conectados la cámara y el micrófono y mantiene abierta la página del profesor. Para empezar, utiliza el propio ordenador servidor.
+Ordenador del profesor: es el ordenador de captura, porque la cámara se activa desde la página del profesor.
+Ordenador del alumno: abre el enlace del alumno desde el navegador. No necesita instalar Docker, modelos ni Python.
+Todos los equipos necesitan conexión a Internet cuando se utiliza el túnel de Cloudflare.
+
+2. REQUISITOS ANTES DE EMPEZAR
+Tener la carpeta completa CognitiveAgentPizarra, incluidos src, config, prompts, models, modulo_pizarra, modulo_gestos y los archivos Docker y PowerShell.
+Instalar Docker Desktop y configurarlo para utilizar contenedores Linux. Completar la instalación de WSL 2 o el reinicio de Windows si el instalador lo solicita.
+Instalar Google Cloud CLI para preparar las credenciales de Gemini.
+Disponer de un proyecto de Google Cloud con Vertex AI habilitado y acceso al modelo Gemini configurado.
+Disponer de una clave válida de JEV para utilizar el detector tal como está configurado.
+Conectar una cámara física y un micrófono reconocidos por Windows.
+Tener espacio libre para descargar imágenes Docker, dependencias y modelos. La primera ejecución descarga varios GB y puede tardar.
+Para utilizar GPU se necesita una NVIDIA compatible con CUDA y con Docker. Si no se dispone de ella, utilizar el arranque con -Cpu.
+No es necesario instalar Python ni instalar requirements.txt manualmente si se siguen los pasos con Docker.
+
+3. PREPARAR LAS CREDENCIALES DE GOOGLE CLOUD
+Abrir PowerShell después de instalar Google Cloud CLI.
+Ejecutar, sustituyendo TU_PROYECTO por el identificador real del proyecto:
+
+gcloud config set project TU_PROYECTO
+gcloud auth application-default login
+gcloud auth application-default set-quota-project TU_PROYECTO
+
+En la ventana del navegador, iniciar sesión con la cuenta autorizada para ese proyecto.
+La cuenta debe poder utilizar Vertex AI y consumir las APIs del proyecto. Si el proyecto pertenece a una organización, su administrador debe conceder los permisos correspondientes.
+En una instalación habitual de Windows, las credenciales ADC se guardan en:
+
+C:\Users\SU_USUARIO\AppData\Roaming\gcloud\application_default_credentials.json
+
+Para comprobar la ubicación en PowerShell:
+
+Test-Path "$env:APPDATA\gcloud\application_default_credentials.json"
+
+El resultado debe ser True. Si se utiliza un archivo de credenciales autorizado diferente, se indicará su ubicación en el siguiente paso.
+La plataforma utiliza Vertex AI: una clave de Google AI Studio por sí sola no sustituye esta configuración.
+Documentación oficial de ADC:
+https://docs.cloud.google.com/docs/authentication/set-up-adc-local-dev-environment
+
+4. CREAR Y COMPLETAR EL ARCHIVO .env
+Abrir PowerShell dentro de la carpeta CognitiveAgentPizarra. Deben verse compose.yaml y tunnel-up.ps1 en esa carpeta.
+Si todavía no existe .env, ejecutar:
+
+Copy-Item .env.example .env
+
+Si ya existe, editarlo sin sobrescribir una configuración válida.
+Abrirlo con:
+
+notepad .env
+
+Completar los valores siguientes, sin dejar los textos de ejemplo:
+
+GCP_PROJECT_ID=TU_PROYECTO
+GCP_CREDENTIALS_FILE=C:/Users/SU_USUARIO/AppData/Roaming/gcloud/application_default_credentials.json
+JEV_API_KEY=TU_CLAVE_DE_JEV
+DEIXIS_CLASSIFIER_BACKEND=jev
+
+GCP_PROJECT_ID es el identificador del proyecto de Google Cloud, no el correo de la cuenta ni el nombre visible del proyecto.
+GCP_CREDENTIALS_FILE debe apuntar a un archivo que exista en este ordenador. Utilizar barras /, como en el ejemplo.
+Guardar el archivo exactamente como .env, no como .env.txt.
+Cada instalación debe utilizar credenciales propias o credenciales cuyo uso esté autorizado. Los archivos .env, .env.lan y deploy/acceso-aula.txt contienen información privada y están excluidos de Git.
+
+5. PREPARAR EL FORMATEO DE APUNTES
+Este paso es necesario para utilizar el botón de apuntes formateados con la configuración incluida. Las aclaraciones con fotos se generan mediante Gemini.
+Instalar Ollama en el ordenador servidor y mantenerlo funcionando.
+Ejecutar:
+
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+
+Comprobar que aparece en:
+
+ollama list
+
+La configuración Docker incluida conecta con Ollama del ordenador servidor mediante host.docker.internal:11434.
+No hace falta instalar Ollama en los portátiles del profesor o del alumno.
+Modelo configurado:
+https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M
+
+6. ARRANCAR LA PLATAFORMA
+Abrir Docker Desktop y esperar hasta que el motor esté listo.
+Desde PowerShell, dentro de CognitiveAgentPizarra, ejecutar UNA de estas opciones.
+Sin GPU NVIDIA compatible, o si se quiere utilizar CPU:
+
+.\tunnel-up.ps1 -Cpu
+
+Con GPU NVIDIA compatible y preparada para Docker:
+
+.\tunnel-up.ps1
+
+No es necesario ejecutar antes docker-up.ps1 ni lan-up.ps1: tunnel-up.ps1 prepara los componentes necesarios.
+Esperar a que termine. La primera ejecución construye las imágenes, descarga dependencias y prepara los modelos. No cerrar Docker durante ese proceso.
+La CPU permite utilizar la plataforma, aunque la transcripción puede ser más lenta.
+Si PowerShell bloquea los scripts descargados, y se confía en la copia recibida, se pueden desbloquear los archivos de esta carpeta con:
+
+Get-ChildItem -File *.ps1 | Unblock-File
+
+Si la política del equipo lo permite y sigue siendo necesario, habilitar los scripts locales solo para la sesión actual:
+
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+
+Volver a ejecutar el comando de arranque. Si una política de la organización lo impide, consultar al administrador del equipo.
+
+7. OBTENER LOS ENLACES Y LA CONTRASEÑA
+Al terminar el arranque se muestran los enlaces de Profesor, Alumno y Revisión.
+También se pueden consultar con:
+
+Get-Content .\deploy\conexion-sin-certificado.txt
+
+Consultar las credenciales del aula con:
+
+Get-Content .\deploy\acceso-aula.txt
+
+En una instalación nueva se genera una contraseña. No debe suponerse que será la de otra instalación ni que será Aula2026!.
+Los navegadores de otros portátiles utilizan los enlaces HTTPS que acaba de mostrar el script. No deben utilizar localhost para acceder al servidor de otro equipo.
+No hay que instalar certificados para estos enlaces de Cloudflare.
+En el ordenador servidor se puede abrir Revisión directamente en:
+
+http://localhost:7870/revision
+
+El profesor también está disponible en el servidor en:
+
+http://localhost:7870/profesor
+
+8. INICIAR UNA CLASE
+Abrir el enlace del profesor e introducir las credenciales del aula si se solicitan.
+Pulsar Iniciar sesión para crear la clase.
+Se puede trabajar con una pizarra física sin subir un PDF.
+Si se quiere mostrar una presentación desde la plataforma, subir el PDF en la interfaz del profesor. Se generan entonces las descripciones de sus diapositivas y las aclaraciones salen de esas descripciones, sin necesitar la cámara. Mientras la descripción de una diapositiva no esté lista, se utiliza la foto de la cámara.
+Abrir la interfaz del alumno después de iniciar la clase. Puede tardar unos segundos en estar disponible la primera vez.
+No abrir varias clases de prueba simultáneamente: la captura y la interfaz del alumno siguen la clase activa más reciente.
+
+9. ACTIVAR CÁMARA Y MICRÓFONO
+La página del profesor debe abrirse en el ordenador que tiene conectada la cámara.
+Cerrar aplicaciones que puedan estar utilizando la cámara: OBS, Teams, Zoom u otras herramientas de captura.
+En la página del profesor, elegir la cámara física y pulsar Activar cámara. Elegir la OBSBOT física y no una entrada que indique Virtual Camera.
+La primera activación descarga el detector de gestos, por lo que hace falta Internet.
+Mantener visible la pestaña del profesor: si se cambia de pestaña o se tapa la ventana, el navegador detiene el análisis del gesto.
+Comprobar que se ve la pizarra o la presentación proyectada. Dar prioridad a que el texto se lea con claridad y evitar que el profesor tape la zona que explica.
+El micrófono se activa en la misma página del profesor, debajo del chat del Asistente. Si es Bluetooth, emparejarlo antes con ese ordenador.
+Elegir el micrófono en la lista «Micrófono» y pulsar Comenzar grabación. La primera vez el navegador pide permiso; después la lista muestra los nombres de todos los micrófonos. La lista se bloquea mientras se graba: para cambiar de micrófono, detener la grabación, elegir otro y volver a empezar.
+No hace falta abrir Revisión durante la clase.
+
+10. CALIBRAR LA PIZARRA, SI SE QUIERE UTILIZAR EL GESTO
+La calibración mejora el recorte y la rectificación de la pizarra. Sin calibración se envía el encuadre completo de la cámara.
+En la interfaz del profesor, activar la vista de cámara y esperar a que llegue una imagen.
+Pulsar Calibrar pizarra.
+Marcar las cuatro esquinas del área que contiene la pizarra o la proyección en este orden:
+1) Superior izquierda.
+2) Superior derecha.
+3) Inferior derecha.
+4) Inferior izquierda.
+Mantener fija la cámara después de calibrar. Recalibrar si se cambia la posición de la cámara o la zona proyectada.
+Cuando se detecta un punto de apuntado válido, el módulo lo marca y genera una ampliación para Gemini. El punto del gesto es aproximado.
+Si no se detecta un punto válido, la plataforma puede solicitar la aclaración utilizando la foto sin esa marca.
+
+11. COMPROBAR EL FUNCIONAMIENTO
+Hablar con normalidad y hacer una pausa al terminar la frase para que se cierre el segmento de audio.
+Primero comprobar que aparece la transcripción en el chat del profesor.
+Utilizar una referencia visual real, por ejemplo: "Este de aquí es el resultado", mientras la cámara ve el resultado.
+El detector debe considerar que hace falta una aclaración. No todas las frases que contienen "aquí" o "esto" se aceptan automáticamente: JEV puede descartarlas.
+Si la expresión se acepta y no hay descripción de diapositiva, el servidor pide una fotografía nueva a la página del profesor y la envía a Gemini.
+La aclaración debe aparecer para el profesor y para el alumno.
+En Revisión, en el apartado Aclaraciones, desplegar la aclaración: se muestran la frase, la respuesta o el error, el tiempo de cada etapa, el prompt enviado y, en modo pizarra, la foto original y las imágenes enviadas a Gemini.
+Si no llega la fotografía dentro del plazo, aparece un error de captura. No se genera una respuesta de texto sin imagen como sustitución.
+
+12. UTILIZAR LA INTERFAZ DEL ALUMNO
+El alumno utiliza su enlace desde un navegador y las mismas credenciales del aula.
+Sin Docker (local-up.ps1): para que el alumno entre desde otro dispositivo, arrancar con
+    powershell -ExecutionPolicy Bypass -File .\local-up.ps1 -Tunel
+La consola muestra «ENLACE PARA EL ALUMNO: https://….trycloudflare.com» y lo guarda en deploy\enlace-alumno.txt. Usa tools\cloudflared.exe (túnel rápido de Cloudflare, sin cuenta).
+Solo se publica la página del alumno; /profesor y /revision siguen siendo locales. El enlace no tiene contraseña y cambia en cada arranque: enviarlo a los alumnos cada clase. Funciona cuando hay una clase iniciada en /profesor.
+La interfaz permite consultar aclaraciones, escribir apuntes y descargar los apuntes normales o formateados.
+Atajos configurados:
+F7: escuchar la aclaración.
+F8: anunciar la diapositiva actual.
+F9: insertar la aclaración en los apuntes.
+F2: ir a los apuntes de la diapositiva actual.
+F4: botón «No entendí». Avisa de que la última aclaración no se entendió o es incorrecta.
+Alt+Mayús+P: botón «Pedir aclaración», junto a «No entendí». Genera una aclaración aunque el profesor no haya usado una expresión deíctica. Usa la diapositiva actual (o, sin PDF, una foto nueva de la pizarra), la última frase del profesor y su contexto reciente, y el punto que esté señalando si lo hay (ratón o gesto en los últimos segundos). La aclaración llega como cualquier otra, con su aviso sonoro. Si se pulsa varias veces seguidas, solo cuenta una petición cada 5 segundos. En modo pizarra la cámara de la página del profesor debe estar activa; si no, el alumno recibe el aviso «la cámara del profesor no está activa». El profesor ve en su chat «El alumno ha pedido una aclaración» y en Revisión estas aclaraciones aparecen marcadas como «Pedida por el alumno».
+Alt+Mayús+C / Alt+Mayús+I / Alt+Mayús+E: botones «Correcta», «Insuficiente» y «Errónea». Valoran la última aclaración; solo quedan como evidencia (Revisión, paquete .zip y latencias.csv), sin avisar al profesor. Si el alumno cambia de opinión, cuenta la última valoración de cada alumno.
+Alt+Mayús+R: botón «Revisar luego». Marca la última aclaración para repasarla después, sin avisar al profesor durante la clase. Añade a los apuntes del alumno una línea «[Revisar — Diapositiva N]» (o «[Revisar — Pizarra]») con la aclaración y lo que dijo el profesor, y aparece en el resumen de fin de clase del profesor. Cada alumno marca cada aclaración una sola vez; se guarda en .data/revisar/<sesión>.jsonl.
+Página de alertas del profesor: http://localhost:7870/alertas. Muestra solo los «No entendí» (y el aviso cuando se repiten), las peticiones de aclaración del alumno con su respuesta y los fallos al generar aclaraciones. Con local-up.ps1 -Tunel se abre además un segundo túnel y la consola muestra «ENLACE DE ALERTAS (solo para el profesor)», guardado en deploy\enlace-alertas.txt, para verlas en el móvil o en otro equipo. Ese túnel apunta a un servidor mínimo (alertas_local.py, puerto 7872) que solo deja ver /alertas y /api/alerts; no da acceso a /profesor, /revision ni al resto de la API. No tiene contraseña: no compartirlo con los alumnos.
+Ventana de proyección en otro ordenador: con local-up.ps1 -Tunel se abre también un túnel para la proyección y la consola muestra «ENLACE DE PROYECCION (para el ordenador del proyector)», guardado en deploy\enlace-proyeccion.txt. Apunta a un servidor mínimo (proyeccion_local.py, puerto 7873) que solo deja ver la diapositiva y el puntero, pasar diapositiva (±1) y señalar; no da acceso a /profesor, /revision, chat, aclaraciones ni avisos. Como permite pasar diapositivas, no compartirlo con los alumnos. En otro ordenador el puntero que se marca desde el portátil del profesor llega con unos 300 ms de retraso.
+El aviso «No entendí» se guarda en .data/feedback/<sesión>.jsonl con la hora, la aclaración y un identificador anónimo del navegador. Si el mismo alumno pulsa dos veces en 3 segundos, cuenta una sola vez.
+Cuando se acumulan 3 avisos en 2 minutos, en la página del profesor aparece un aviso discreto encima del Asistente con el texto de la última aclaración. Se puede ocultar y vuelve a salir si llegan avisos nuevos. El umbral y la ventana se cambian en config/default.yaml, apartado feedback.
+Al pulsar Finalizar clase, la página del profesor muestra un resumen de las aclaraciones marcadas con «No entendí». Para cada una indica la diapositiva (o «Pizarra» si se generó con la foto), cuántas veces y cuántos alumnos la marcaron, el texto de la aclaración y la frase del profesor que la provocó.
+En algunos portátiles es necesario utilizar Fn junto con la tecla de función. Un lector de pantalla o el navegador puede interceptar algún atajo.
+
+13. DURANTE LA CLASE
+Mantener el ordenador servidor encendido, conectado a Internet y sin suspenderse.
+Mantener Docker Desktop funcionando.
+Mantener abierta en el ordenador de captura la página del profesor, con su pestaña visible. Revisión es opcional y se puede abrir en cualquier momento, también después de la clase.
+Se puede apagar la pantalla si eso no suspende el ordenador. Evitar cerrar la tapa si está configurada para suspenderlo.
+Las fotos se envían a Gemini. Whisper se ejecuta en el servidor y JEV utiliza su servicio externo. Al utilizar los enlaces públicos, las conexiones pasan también por Cloudflare.
+Las fotografías de revisión y las conversaciones se conservan en los datos del nuevo proyecto Docker.
+
+14. SOLUCIÓN DE PROBLEMAS
+
+Error: "Could not start video source" o no se puede abrir la cámara.
+Cerrar otras aplicaciones y pestañas que usen la cámara.
+Comprobar que se ha seleccionado el dispositivo físico correcto.
+Comprobar los permisos de cámara del navegador y de Windows.
+Cerrar otras pestañas del profesor y recargar con Ctrl+F5.
+Si sigue fallando, probar la cámara en la aplicación Cámara de Windows. Si tampoco funciona allí, revisar su conexión, cable USB, controlador o software del fabricante antes de continuar con la plataforma.
+
+Error: "No llegó la foto".
+Comprobar que la cámara está activada en la página del profesor y que esa pestaña sigue visible.
+Comprobar que aparece la imagen de la cámara y que la clase sigue activa.
+Repetir la frase después de corregir la conexión.
+
+No aparecen transcripciones.
+Comprobar el micrófono seleccionado, los permisos del navegador y el volumen de entrada en Windows.
+Comprobar que se ha pulsado Comenzar grabación en la página del profesor y que se ha concedido el permiso del micrófono (icono del candado en la barra de direcciones).
+Si se eligió un micrófono concreto y falla, elegir «Predeterminado del sistema».
+Hablar y dejar una pausa al final de la frase.
+Comprobar que el micrófono no está silenciado y que Windows recibe sonido de ese dispositivo.
+
+Aparece la transcripción, pero no se solicita foto.
+Revisar la respuesta del detector en el chat. La frase puede haber sido descartada por JEV por no necesitar una aclaración.
+Revisar que JEV_API_KEY sea válida si hay errores del clasificador.
+
+Gemini devuelve un error de autenticación, permisos o modelo.
+Comprobar GCP_PROJECT_ID, la ruta GCP_CREDENTIALS_FILE y los permisos de la cuenta.
+Repetir gcloud auth application-default login si las credenciales han dejado de ser válidas.
+Comprobar en config/default.yaml el modelo clarification_model y la región gcp_location, y que estén disponibles para ese proyecto.
+Después de modificar la configuración, volver a ejecutar el comando de arranque correspondiente.
+
+Docker indica que no encuentra el motor o el daemon.
+Abrir Docker Desktop, esperar a que termine de iniciar y volver a ejecutar el comando.
+
+El arranque falla por CUDA o GPU NVIDIA.
+Utilizar .\tunnel-up.ps1 -Cpu.
+
+El enlace muestra "Failed to fetch", no abre o ha dejado de funcionar.
+Comprobar que el servidor tiene Internet y no está suspendido.
+Ejecutar de nuevo .\tunnel-up.ps1 o .\tunnel-up.ps1 -Cpu, según el equipo.
+Si el túnel anterior ha sido invalidado, el script crea uno nuevo. Compartir los enlaces que muestre y cerrar las pestañas con el enlace anterior.
+Los enlaces temporales no tienen una duración garantizada. La contraseña no cambia por el mero hecho de renovar un enlace existente.
+
+La página del alumno no está disponible al arrancar.
+Iniciar primero una clase en la interfaz del profesor y esperar unos segundos.
+Utilizar el enlace del alumno mostrado por el último arranque.
+
+Fallan los apuntes formateados.
+Comprobar que Ollama está abierto y que ollama list muestra qwen3:4b-instruct-2507-q4_K_M.
+Los apuntes normales no necesitan ese modelo para su descarga.
+
+Se repiten mensajes o se comporta de forma extraña la captura.
+Cerrar pestañas duplicadas del profesor y comprobar que solo un ordenador está capturando la clase.
+Recargar las interfaces con Ctrl+F5 después de una actualización.
+
+Consultar los registros del servidor, desde la carpeta del proyecto:
+
+docker compose --env-file .env --env-file .env.lan -f compose.yaml -f compose.lan.yaml -f compose.tunnel.yaml logs --tail 100 profesor
+
+15. DETENER Y VOLVER A ARRANCAR
+Detener primero la grabación y la cámara desde los controles de la plataforma.
+Para detener el servidor y el acceso público, ejecutar:
+
+docker compose --env-file .env --env-file .env.lan -f compose.yaml -f compose.lan.yaml -f compose.tunnel.yaml stop
+
+Este comando conserva los datos. No utilizar down -v si se quieren conservar los volúmenes.
+Para volver a arrancar, abrir Docker Desktop y ejecutar de nuevo el comando del apartado 6.
+Consultar siempre los enlaces mostrados por el arranque más reciente.
+
+16. REVISIÓN Y EVIDENCIAS
+Abrir http://localhost:7870/revision en el ordenador servidor. Es una página de solo lectura: no graba ni controla nada.
+Arriba se elige la clase. Por defecto se muestra la más reciente; las clases terminadas también aparecen. Mientras la clase sigue en curso, la página se actualiza sola cada 3 segundos.
+Resumen: duración, modo (PDF o pizarra), frases del profesor, frases con deixis, descartadas por JEV, aclaraciones generadas y fallidas, cuántas llegaron al alumno, alumnos conectados, escuchas y «No entendí».
+Latencia: media, mediana, p90, mínimo y máximo de cada etapa, en segundos:
+  Envío del audio: desde que el navegador cierra la frase hasta que llega al servidor.
+  Transcripción y detección: Whisper, detección de la deixis y filtro JEV.
+  Captura de la foto: solo en modo pizarra, la espera hasta que la página del profesor envía la foto.
+  Respuesta del modelo: la llamada a Gemini.
+  Generación completa: desde que se pide la aclaración hasta que está lista.
+  Entrega en la pantalla del alumno: desde que está lista hasta que la recibe el primer alumno. La página del alumno consulta cada segundo, así que esta etapa tiene hasta 1 s de margen.
+  Total: desde el fin de la frase hasta la pantalla del alumno. No incluye la pausa que espera el detector de voz para cerrar la frase (0,8 a 1,4 s).
+Aclaraciones: una por fila, desplegable, con la frase, la respuesta, el tiempo de cada etapa, los tokens, la confianza JEV, el prompt exacto y las fotos.
+Interacciones del alumno: abrir la página, recibir una aclaración, escucharla, «No entendí», insertarla en los apuntes, ir a las notas y descargar apuntes, con la hora. Cada navegador aparece como Alumno 1, Alumno 2… El texto de los apuntes no se registra.
+Conversación: la conversación profesor–IA completa.
+Descargar evidencias (.zip) genera un paquete con resumen.json, latencias.csv, latencias_resumen.csv, frases.csv, interacciones_alumno.csv, no_entendi.csv, conversacion.txt, los prompts, las fotos, el registro bruto (registro.jsonl) y la telemetría de la sesión. Incluye un LEEME.txt que explica cada archivo. Los CSV usan punto y coma y se abren directamente en Excel.
+Dónde se guarda: .data/evidencias/<sesión>.jsonl (registro), .data/clarifications (aclaraciones), .data/snapshot-review (fotos y prompts de pizarra), .data/conversations (conversación), .data/feedback («No entendí») y .data/telemetry.jsonl.
+Las clases anteriores a esta versión no tienen registro de evidencias: muestran sus aclaraciones y su conversación, pero no las latencias por etapa ni las acciones del alumno.
+
+COMPROBACIÓN FINAL ANTES DE USARLO CON ALUMNOS
+Docker está abierto y el servidor responde.
+.env contiene un proyecto, una ruta de credenciales y una clave JEV válidos.
+El profesor ha iniciado la clase.
+La página del profesor muestra imagen de la cámara física y tiene la grabación activada («Grabando...»).
+La transcripción aparece al hablar.
+Una referencia visual aceptada produce una aclaración en el alumno y aparece en Revisión con su foto (modo pizarra) o su prompt (modo PDF).
+El alumno puede escuchar la aclaración y descargar sus apuntes.
+El ordenador servidor y el equipo de captura permanecen encendidos y sin suspenderse.

@@ -1,0 +1,51 @@
+export class ImpactTracker {
+  constructor(windowSize = 30) {
+    this._window         = [];
+    this._winSize        = windowSize;
+    this._lastRegion     = null;
+    this._regionChanges  = 0;
+    this._totalFrames    = 0;
+    this._impactFrames   = 0;
+  }
+  update(groundingResult) {
+    this._totalFrames++;
+    if (!groundingResult) return;
+    this._impactFrames++;
+    this._window.push({ x: groundingResult.smoothed.x, y: groundingResult.smoothed.y });
+    if (this._window.length > this._winSize) this._window.shift();
+    const region = groundingResult.region.label;
+    if (this._lastRegion !== null && this._lastRegion !== region) {
+      this._regionChanges++;
+    }
+    this._lastRegion = region;
+  }
+  getMetrics() {
+    const n = this._window.length;
+    let jitter = 0;
+    if (n >= 2) {
+      let total = 0;
+      for (let i = 1; i < n; i++) {
+        total += Math.hypot(
+          this._window[i].x - this._window[i - 1].x,
+          this._window[i].y - this._window[i - 1].y,
+        );
+      }
+      jitter = total / (n - 1);
+    }
+    const level = jitter < 0.008 ? 'stable'
+                : jitter < 0.025 ? 'moderate'
+                : 'unstable';
+    const impactRate = this._totalFrames > 0
+      ? this._impactFrames / this._totalFrames
+      : 0;
+    return { jitter, level, regionChanges: this._regionChanges, impactRate };
+  }
+  getWindow() { return [...this._window]; }
+  clear() {
+    this._window        = [];
+    this._lastRegion    = null;
+    this._regionChanges = 0;
+    this._totalFrames   = 0;
+    this._impactFrames  = 0;
+  }
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demostraciones — Gestos Deícticos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper: #0b0b0c; --surface: #131315; --ink: #ecebe6; --ink-2: #8c8b86;
+      --ink-3: #5a5a5d; --rule: #222225; --rule-strong: #3a3a3e; --signal: #d9a441;
+      --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+    }
+    html { -webkit-font-smoothing: antialiased; }
+    body { font-family: var(--sans); background: var(--paper); color: var(--ink); line-height: 1.5; font-size: 15px; padding: 0 1.5rem 5rem; max-width: 920px; margin: 0 auto; }
+    a { color: inherit; text-decoration: none; }
+    .masthead { border-bottom: 2px solid var(--rule-strong); padding: 2.4rem 0 1.3rem; margin-bottom: 2rem; }
+    .back { display: inline-block; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--ink-2); margin-bottom: 1.3rem; transition: color 0.14s; }
+    .back:hover { color: var(--signal); }
+    .kicker { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--signal); margin-bottom: 0.8rem; }
+    h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 600; letter-spacing: -0.02em; }
+    .lede { margin-top: 0.8rem; font-size: 0.9rem; color: var(--ink-2); max-width: 60ch; }
+    .card {
+      border: 1px solid var(--rule-strong); border-top: 3px solid var(--signal);
+      background: var(--surface); padding: 1.5rem 1.6rem; margin-bottom: 1.2rem;
+      display: grid; grid-template-columns: 1fr auto; gap: 1rem 1.5rem; align-items: center;
+    }
+    @media (max-width: 640px) { .card { grid-template-columns: 1fr; } }
+    .card .icon { font-size: 1.8rem; }
+    .card h2 { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.6rem; }
+    .card p { margin-top: 0.5rem; font-size: 0.84rem; color: var(--ink-2); max-width: 52ch; line-height: 1.6; }
+    .card .tags { margin-top: 0.7rem; font-family: var(--mono); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); }
+    .actions { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; min-width: 170px; }
+    .btn { font-family: var(--sans); text-align: center; padding: 0.6rem 1.1rem; border: 1px solid var(--rule-strong); font-size: 0.8rem; font-weight: 600; transition: background 0.14s, color 0.14s, border-color 0.14s; }
+    .btn-primary { border-color: var(--signal); color: var(--signal); }
+    .btn-primary:hover { background: var(--signal); color: var(--paper); }
+    .btn-ghost { color: var(--ink-2); }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--ink-2); }
+    footer { margin-top: 3rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); font-family: var(--mono); font-size: 0.68rem; color: var(--ink-3); }
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <a class="back" href="../index.html">← Índice del proyecto</a>
+    <div class="kicker">Demostraciones del sistema</div>
+    <h1>Reconocimiento deíctico · demos interactivas</h1>
+    <p class="lede">Señala una superficie calibrada y el sistema reconoce la zona indicada. Cada demo tiene una consola (con cámara) y una pantalla pública opcional para proyectar.</p>
+  </header>
+  <section class="card">
+    <div>
+      <h2><span class="icon">🪐</span> Panel temático</h2>
+      <p>Póster en rejilla 3×3 (Sistema Solar). Señalas una zona, se confirma por permanencia y se muestra su ficha, con lectura por voz.</p>
+      <div class="tags">Rejilla 3×3 · Dwell · Voz · Tablero proyectable</div>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href="panel.html">Abrir consola</a>
+      <a class="btn btn-ghost" href="tablero.html" target="_blank" rel="noopener">Pantalla ↗</a>
+    </div>
+  </section>
+  <section class="card">
+    <div>
+      <h2><span class="icon">🌍</span> Mapamundi</h2>
+      <p>Planisferio equirectangular calibrado. Señalas un país y el sistema lo identifica por su geometría de fronteras (GeoJSON local), con voz.</p>
+      <div class="tags">GeoJSON · Point-in-polygon · Voz · Mapa proyectable</div>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href="mapa.html">Abrir consola</a>
+      <a class="btn btn-ghost" href="mapa_tablero.html" target="_blank" rel="noopener">Pantalla ↗</a>
+    </div>
+  </section>
+  <footer>npm run dev · requiere HTTPS o localhost para la cámara</footer>
+</body>
+</html>

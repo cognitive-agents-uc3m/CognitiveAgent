@@ -1,0 +1,21 @@
+# Prototipo de la app unificada (cámara + PDF + Gemini) — separado del
+# módulo de gestos puro; su versión limpia para publicar vive en
+# ../deicticos-ppt/. Se deja fuera de este repo para no mezclar ambas apps
+# ni arrastrar la dependencia de Gemini a un repo que es solo el módulo de
+# gestos.
+app_ppt/
+
+# Memoria del TFM: se ignora todo menos el PDF final de la memoria
+# (el resto es material personal/de terceros — ejemplos de otros TFMs,
+# papers de estado del arte, guiones y borradores — no para publicar).
+memoria_tfm/*
+!memoria_tfm/reconocimiento_deict_ref_esp_tfm.pdf
+
+# Estándar
+node_modules/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+Thumbs.db
+.Rhistory

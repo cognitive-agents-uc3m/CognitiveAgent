@@ -1,0 +1,23 @@
+{
+    admin off
+    default_sni {$CLASSROOM_HOST}
+}
+https://{$CLASSROOM_HOST}:8543 {
+    tls internal
+    basic_auth {
+        {$CLASSROOM_USER} {$CLASSROOM_PASSWORD_HASH}
+    }
+    redir /alumno /alumno/ 308
+    handle_path /alumno/* {
+        reverse_proxy alumno:7861 {
+            header_up X-Forwarded-Proto https
+            flush_interval -1
+        }
+    }
+    handle {
+        reverse_proxy profesor:7860 {
+            flush_interval -1
+        }
+    }
+    header Permissions-Policy "camera=(self), microphone=(self)"
+}
