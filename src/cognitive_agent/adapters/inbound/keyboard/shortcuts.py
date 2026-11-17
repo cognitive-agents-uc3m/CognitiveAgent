@@ -12,6 +12,7 @@ class ShortcutAction(str, Enum):
     RATE_CORRECT = "rate_correct"
     RATE_INSUFFICIENT = "rate_insufficient"
     RATE_WRONG = "rate_wrong"
+    TOGGLE_HISTORY = "toggle_history"
     @property
     def description(self) -> str:
         return {
@@ -25,6 +26,7 @@ class ShortcutAction(str, Enum):
             ShortcutAction.RATE_CORRECT: "Valorar la ultima aclaracion como correcta",
             ShortcutAction.RATE_INSUFFICIENT: "Valorar la ultima aclaracion como insuficiente",
             ShortcutAction.RATE_WRONG: "Valorar la ultima aclaracion como erronea",
+            ShortcutAction.TOGGLE_HISTORY: "Abrir o cerrar las aclaraciones anteriores",
         }[self]
 @dataclass(frozen=True, slots=True)
 class ShortcutConflict:
@@ -43,7 +45,7 @@ KNOWN_CONFLICTS: tuple[ShortcutConflict, ...] = (
         "F1",
         "navegador",
         "F1 abre la ayuda del navegador.",
-        "Alt+Shift+H",
+        "Alt+Shift+O",
     ),
     ShortcutConflict(
         "F3",
@@ -107,6 +109,7 @@ RECOMMENDED = {
     ShortcutAction.RATE_CORRECT: "Alt+Shift+C",
     ShortcutAction.RATE_INSUFFICIENT: "Alt+Shift+I",
     ShortcutAction.RATE_WRONG: "Alt+Shift+E",
+    ShortcutAction.TOGGLE_HISTORY: "Alt+Shift+H",
 }
 @dataclass(frozen=True, slots=True)
 class ShortcutBinding:

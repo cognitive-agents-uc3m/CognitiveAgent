@@ -213,6 +213,7 @@ class InsertClarificationIntoNotes:
                 clarification=clarification,
                 at=now,
                 requested_by_student=command.requested_by_student,
+                in_its_section=command.in_its_section,
             )
             snapshot = notes
         if outcome.did_insert and clarification is not None and outcome.entry is not None:

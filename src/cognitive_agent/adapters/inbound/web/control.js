@@ -141,7 +141,7 @@ function renderClarifications(d) {
 
 function renderStudent(d) {
   const counts = d.student_action_counts;
-  const labels = { conectado: 'Conexiones', aclaracion_recibida: 'Aclaraciones recibidas', pedir_aclaracion: 'Aclaraciones pedidas', escuchar: 'Escuchas', no_entendi: '«No entendí»', revisar_luego: 'Para revisar luego', valoracion_correcta: 'Valoradas como correctas', valoracion_insuficiente: 'Valoradas como insuficientes', valoracion_erronea: 'Valoradas como erróneas', insertar_aclaracion: 'Insertadas en apuntes', ir_a_notas: 'Ir a notas', descargar_notas: 'Descargas de apuntes', descargar_notas_formateadas: 'Descargas formateadas' };
+  const labels = { conectado: 'Conexiones', aclaracion_recibida: 'Aclaraciones recibidas', pedir_aclaracion: 'Aclaraciones pedidas', escuchar: 'Escuchas', no_entendi: '«No entendí»', revisar_luego: 'Para revisar luego', valoracion_correcta: 'Valoradas como correctas', valoracion_insuficiente: 'Valoradas como insuficientes', valoracion_erronea: 'Valoradas como erróneas', insertar_aclaracion: 'Insertadas en apuntes', insertar_aclaracion_anterior: 'Anteriores insertadas en apuntes',ir_a_notas: 'Ir a notas', descargar_notas: 'Descargas de apuntes', descargar_notas_formateadas: 'Descargas formateadas' };
   $('student-counts').replaceChildren(...Object.entries(labels).filter(([k]) => counts[k]).map(([k, l]) =>
     el('div', { class: 'card' }, el('b', { text: String(counts[k]) }), el('span', { text: l }))));
   const index = Object.fromEntries(d.clarifications.map((f, i) => [f.clarification_id, `#${i + 1}`]));

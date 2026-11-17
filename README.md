@@ -76,6 +76,9 @@ Todo se puede hacer con teclado. Los atajos se cambian en `config/default.yaml`.
 | <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>P</kbd> | Pedir una aclaración de lo último que se dijo |
 | <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>R</kbd> | Marcar para revisar luego (en silencio) |
 | <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>C</kbd> / <kbd>I</kbd> / <kbd>E</kbd> | Valorar la aclaración: correcta / insuficiente / errónea |
+| <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>H</kbd> | Abrir o cerrar las aclaraciones anteriores (<kbd>Esc</kbd> también cierra) |
+
+En «Aclaraciones anteriores» cada aclaración tiene su botón **Insertar en apuntes**, que la coloca en los apuntes de *su* diapositiva, no al final.
 
 ## Puesta en marcha (Windows)
 

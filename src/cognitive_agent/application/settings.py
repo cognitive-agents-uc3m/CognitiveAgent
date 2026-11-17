@@ -61,6 +61,7 @@ class AccessibilitySettings:
             "rate_correct": "Alt+Shift+C",
             "rate_insufficient": "Alt+Shift+I",
             "rate_wrong": "Alt+Shift+E",
+            "toggle_history": "Alt+Shift+H",
         }
     )
     live_region_politeness: str = "polite"

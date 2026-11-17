@@ -40,6 +40,7 @@ class ClarificationInsertionPolicy:
         clarification: Clarification | None,
         at: datetime,
         requested_by_student: bool,
+        in_its_section: bool = False,
     ) -> InsertionOutcome:
         if clarification is None or not clarification.is_available:
             return InsertionOutcome(
@@ -53,18 +54,38 @@ class ClarificationInsertionPolicy:
                 InsertionDecision.ALREADY_PRESENT,
                 announcement="Esa aclaracion ya estaba en tus apuntes.",
             )
-        entry = notes.insert_clarification(
-            clarification_id=clarification.clarification_id,
-            slide=clarification.slide,
-            text=clarification.text,
-            at=at,
-        )
+        # Las aclaraciones de pizarra no tienen diapositiva: siempre van al final.
+        pizarra = clarification.slide.deck_id.value.startswith("pizarra-")
+        en_su_seccion = in_its_section and not pizarra
+        if en_su_seccion:
+            entry = notes.insert_clarification_in_section(
+                clarification_id=clarification.clarification_id,
+                slide=clarification.slide,
+                text=clarification.text,
+                at=at,
+                generated_at=clarification.requested_at,
+            )
+        else:
+            entry = notes.insert_clarification(
+                clarification_id=clarification.clarification_id,
+                slide=clarification.slide,
+                text=clarification.text,
+                at=at,
+            )
         if entry is None:
             return InsertionOutcome(InsertionDecision.ALREADY_PRESENT)
         announcement = ""
         if self._announce:
-            announcement = (
-                f"Aclaracion de la diapositiva {clarification.slide.number} "
-                "insertada al final de tus apuntes."
-            )
+            if en_su_seccion:
+                announcement = (
+                    "Aclaracion insertada en tus apuntes de la diapositiva "
+                    f"{clarification.slide.number}."
+                )
+            elif pizarra:
+                announcement = "Aclaracion de la pizarra insertada al final de tus apuntes."
+            else:
+                announcement = (
+                    f"Aclaracion de la diapositiva {clarification.slide.number} "
+                    "insertada al final de tus apuntes."
+                )
         return InsertionOutcome(InsertionDecision.INSERTED, entry=entry, announcement=announcement)

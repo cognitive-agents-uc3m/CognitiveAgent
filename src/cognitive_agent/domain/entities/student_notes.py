@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from ..value_objects.content_source import ContentSource
 from ..value_objects.identifiers import ClarificationId, NoteEntryId, SessionId, SlideIdentifier
@@ -163,6 +163,71 @@ class StudentNotes:
         )
         self.entries.append(entry)
         return entry
+    def insert_clarification_in_section(
+        self,
+        *,
+        clarification_id: ClarificationId,
+        slide: SlideIdentifier,
+        text: str,
+        at: datetime,
+        generated_at: datetime | None = None,
+    ) -> ClarificationNoteEntry | None:
+        """Aclaracion anterior: va al final de los apuntes de SU diapositiva, no al final.
+
+        Si la diapositiva tiene varias secciones (el profesor volvio a ella), elige la que
+        estaba abierta cuando se genero la aclaracion. Si no tiene ninguna, crea su marca
+        [Diapositiva N] en orden, antes de la primera diapositiva posterior del mismo PDF."""
+        if self.has_clarification(clarification_id):
+            return None
+        entry = ClarificationNoteEntry(
+            entry_id=NoteEntryId.new(),
+            sequence=0,
+            created_at=at,
+            source=ContentSource.LLM,
+            slide=slide,
+            tag=ClarificationTag(
+                slide=slide, text=text, template=self.clarification_tag_template
+            ),
+            clarification_id=clarification_id,
+        )
+        secciones = [
+            i for i, e in enumerate(self.entries)
+            if isinstance(e, SlideTagNoteEntry) and e.slide == slide
+        ]
+        if secciones:
+            elegida = secciones[0]
+            if generated_at is not None:
+                anteriores = [i for i in secciones if self.entries[i].created_at <= generated_at]
+                if anteriores:
+                    elegida = anteriores[-1]
+            nuevas: list[NoteEntry] = [entry]
+            posicion = self._fin_de_seccion(elegida)
+        else:
+            marca = SlideTagNoteEntry(
+                entry_id=NoteEntryId.new(),
+                sequence=0,
+                created_at=at,
+                source=ContentSource.SYSTEM,
+                slide=slide,
+                tag=SlideTag(slide=slide, template=self.slide_tag_template),
+            )
+            nuevas = [marca, entry]
+            posicion = next(
+                (i for i, e in enumerate(self.entries)
+                 if isinstance(e, SlideTagNoteEntry) and e.slide is not None
+                 and e.slide.deck_id == slide.deck_id and e.slide.index > slide.index),
+                len(self.entries),
+            )
+        self.replace_entries([
+            replace(e, sequence=i)
+            for i, e in enumerate(self.entries[:posicion] + nuevas + self.entries[posicion:])
+        ])
+        return next(e for e in self.entries if e.entry_id == entry.entry_id)
+    def _fin_de_seccion(self, indice_marca: int) -> int:
+        for posicion in range(indice_marca + 1, len(self.entries)):
+            if isinstance(self.entries[posicion], SlideTagNoteEntry):
+                return posicion
+        return len(self.entries)
     def replace_entries(self, entries: list[NoteEntry]) -> None:
         self.entries = list(entries)
         self._next_sequence = max((e.sequence for e in entries), default=-1) + 1

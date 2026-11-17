@@ -77,9 +77,58 @@ textarea[readonly] { user-select: text !important; }
 #tts-audio,
 #beep-trigger,
 #puente-locucion,
-#descarga-trigger {
+#descarga-trigger,
+#historial-datos,
+#historial-cid,
+#historial-insertar-btn {
   display: none !important;
 }
+.history { margin-top: 10px; }
+.history-toggle {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid #b7c4d6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172033;
+  font-size: 1rem !important;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.history-toggle::before { content: "▸ "; }
+.history-toggle[aria-expanded="true"]::before { content: "▾ "; }
+.history-toggle:hover { background: #eaf1ff; border-color: #2563eb; }
+.history-toggle:focus-visible,
+.history-item button:focus-visible,
+.history-empty:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+.history-body {
+  max-height: 40dvh;
+  overflow-y: auto;
+  margin-top: 6px;
+  border: 1px solid #d5deeb;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.history-list { list-style: none; margin: 0; padding: 0; }
+.history-item { padding: 10px 14px; border-top: 1px solid #e5eaf2; }
+.history-item:first-child { border-top: none; }
+.history-meta { margin: 0; font-size: 0.8rem; font-weight: 700; color: #1e3a8a !important; }
+.history-text { margin: 4px 0 8px; font-size: 0.95rem; line-height: 1.45; }
+.history-item button {
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid #b7c4d6;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 0.85rem !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.history-item button:hover { background: #eaf1ff; border-color: #2563eb; }
+.history-item button[data-en-apuntes="1"] { background: #ecfdf5; border-color: #86c5a4; }
+.history-empty { margin: 0; padding: 10px 14px; font-size: 0.95rem; }
 .sr-focus :focus-visible { outline: 3px solid #1a73e8 !important; outline-offset: 2px !important; }
 .gradio-container,
 .gradio-container label,
@@ -593,6 +642,155 @@ STUDENT_JS = """() => {
       })
       .catch(() => {});
   }, 300);
+  // ---- Aclaraciones anteriores: plegadas por defecto. La lista la construye este codigo
+  // (no Gradio) y solo se anaden elementos nuevos arriba: el foco del alumno no se pierde.
+  const historial = { abierto: false, focoPrevio: null, ultimo: '', sesion: '', total: 0 };
+  const hEl = (id) => document.getElementById(id);
+  const historialFocoInicial = () => {
+    const primero = hEl('historial-lista') && hEl('historial-lista').querySelector('button');
+    return primero || hEl('historial-vacio');
+  };
+  const abrirHistorial = () => {
+    const toggle = hEl('historial-toggle'), cuerpo = hEl('historial-contenido');
+    if (!toggle || !cuerpo) return;
+    const activo = document.activeElement;
+    historial.focoPrevio = (activo && activo !== toggle && activo !== document.body) ? activo : null;
+    historial.abierto = true;
+    cuerpo.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    const destino = historialFocoInicial();
+    if (destino) destino.focus();
+  };
+  const cerrarHistorial = (devolverFoco) => {
+    const toggle = hEl('historial-toggle'), cuerpo = hEl('historial-contenido');
+    if (!toggle || !cuerpo) return;
+    historial.abierto = false;
+    cuerpo.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (!devolverFoco) return;
+    const previo = historial.focoPrevio;
+    historial.focoPrevio = null;
+    (previo && document.contains(previo) ? previo : toggle).focus();
+  };
+  const textoToggle = () => {
+    const toggle = hEl('historial-toggle');
+    if (toggle) toggle.textContent = `Aclaraciones anteriores (${historial.total})`;
+  };
+  // Tras insertar, Gradio reescribe los apuntes y el cursor saltaria al final: se devuelve
+  // a donde estaba, desplazado si el texto nuevo quedo por encima.
+  const conservarCursor = () => {
+    const f = campo('notas-alumno');
+    if (!f) return;
+    const antes = f.value, ini = f.selectionStart, fin = f.selectionEnd;
+    const limite = Date.now() + 5000;
+    const vigilar = () => {
+      if (f.value !== antes) {
+        const nuevo = f.value;
+        let p = 0;
+        const n = Math.min(antes.length, nuevo.length);
+        while (p < n && antes[p] === nuevo[p]) p++;
+        const d = nuevo.length - antes.length;
+        const mover = (x) => (x > p ? x + d : x);
+        try { f.setSelectionRange(mover(ini), mover(fin)); } catch (e) {}
+        return;
+      }
+      if (Date.now() < limite) setTimeout(vigilar, 50);
+    };
+    setTimeout(vigilar, 50);
+  };
+  const insertarAnterior = (id) => {
+    const f = campo('historial-cid');
+    const raiz = hEl('historial-insertar-btn');
+    const btn = raiz && (raiz.querySelector('button') || raiz);
+    if (!f || !btn) return;
+    f.value = id;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    conservarCursor();
+    setTimeout(() => btn.click(), 80);
+  };
+  const crearElemento = (item) => {
+    const seguro = String(item.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const li = document.createElement('li');
+    li.className = 'history-item';
+    li.dataset.id = item.id;
+    const meta = document.createElement('p');
+    meta.className = 'history-meta';
+    const texto = document.createElement('p');
+    texto.className = 'history-text';
+    texto.id = 'historial-texto-' + seguro;
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.dataset.id = item.id;
+    boton.setAttribute('aria-describedby', texto.id);
+    li.append(meta, texto, boton);
+    return li;
+  };
+  const actualizarElemento = (li, item) => {
+    const [meta, texto, boton] = li.children;
+    const cabecera = `${item.donde} · ${item.hora}`;
+    if (meta.textContent !== cabecera) meta.textContent = cabecera;
+    if (texto.textContent !== item.texto) texto.textContent = item.texto;
+    const visible = item.en_apuntes ? 'Ya está en tus apuntes' : 'Insertar en apuntes';
+    const etiqueta = `${visible}: ${item.donde}, ${item.hora}`;
+    if (boton.textContent !== visible) boton.textContent = visible;
+    if (boton.getAttribute('aria-label') !== etiqueta) boton.setAttribute('aria-label', etiqueta);
+    boton.dataset.enApuntes = item.en_apuntes ? '1' : '0';
+  };
+  const pintarHistorial = (datos) => {
+    const lista = hEl('historial-lista'), vacio = hEl('historial-vacio');
+    if (!lista || !vacio) return false;
+    if (datos.s !== historial.sesion) {
+      historial.sesion = datos.s;
+      lista.replaceChildren();
+      if (historial.abierto) cerrarHistorial(false);
+    }
+    const existentes = new Map([...lista.children].map((li) => [li.dataset.id, li]));
+    const items = Array.isArray(datos.items) ? datos.items : [];
+    const quedan = new Set(items.map((i) => i.id));
+    existentes.forEach((li, id) => { if (!quedan.has(id)) li.remove(); });
+    items.forEach((item, i) => {
+      const li = existentes.get(item.id) || crearElemento(item);
+      actualizarElemento(li, item);
+      if (lista.children[i] !== li) lista.insertBefore(li, lista.children[i] || null);
+    });
+    historial.total = items.length;
+    vacio.hidden = items.length > 0;
+    textoToggle();
+    return true;
+  };
+  const prepararHistorial = () => {
+    const toggle = hEl('historial-toggle'), cuerpo = hEl('historial-contenido');
+    const lista = hEl('historial-lista');
+    if (!toggle || !cuerpo || !lista) return false;
+    if (toggle.dataset.preparado === '1') return true;
+    toggle.dataset.preparado = '1';
+    toggle.addEventListener('click', () => {
+      if (historial.abierto) cerrarHistorial(true); else abrirHistorial();
+    });
+    cuerpo.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      cerrarHistorial(true);
+    });
+    lista.addEventListener('click', (ev) => {
+      const boton = ev.target.closest('button[data-id]');
+      if (boton) insertarAnterior(boton.dataset.id);
+    });
+    return true;
+  };
+  if (!prepararHistorial()) {
+    setTimeout(prepararHistorial, 300);
+    setTimeout(prepararHistorial, 1200);
+  }
+  setInterval(() => {
+    const valor = puente('historial-datos');
+    if (!valor || valor === historial.ultimo) return;
+    let datos;
+    try { datos = JSON.parse(valor); } catch (e) { return; }
+    prepararHistorial();
+    if (pintarHistorial(datos)) historial.ultimo = valor;
+  }, 300);
   const BOTON = {
     listen_clarification: 'escuchar-btn',
     announce_slide: 'announce-slide-btn',
@@ -603,7 +801,8 @@ STUDENT_JS = """() => {
     mark_for_review: 'revisar-luego-btn',
     rate_correct: 'valorar-correcta-btn',
     rate_insufficient: 'valorar-insuficiente-btn',
-    rate_wrong: 'valorar-erronea-btn'
+    rate_wrong: 'valorar-erronea-btn',
+    toggle_history: 'historial-toggle'
   };
   const coincide = (ev, combo) => {
     const partes = String(combo).split('+').map((p) => p.trim().toLowerCase());
@@ -621,7 +820,8 @@ STUDENT_JS = """() => {
         insert_clarification: 'F9', jump_to_slide_notes: 'F2',
         report_clarification: 'F4', request_clarification: 'Alt+Shift+P',
         mark_for_review: 'Alt+Shift+R', rate_correct: 'Alt+Shift+C',
-        rate_insufficient: 'Alt+Shift+I', rate_wrong: 'Alt+Shift+E'
+        rate_insufficient: 'Alt+Shift+I', rate_wrong: 'Alt+Shift+E',
+        toggle_history: 'Alt+Shift+H'
       };
       window.addEventListener('keydown', (ev) => {
         if (ev.repeat) return;
@@ -636,7 +836,8 @@ STUDENT_JS = """() => {
     })
     .catch(() => {});
   ['announce-slide-btn', 'insert-clar-btn', 'jump-slide-notes-btn', 'tts-audio',
-   'slide-sync', 'beep-trigger', 'puente-locucion', 'descarga-trigger'].forEach((id) => {
+   'slide-sync', 'beep-trigger', 'puente-locucion', 'descarga-trigger',
+   'historial-datos', 'historial-cid', 'historial-insertar-btn'].forEach((id) => {
     const raiz = document.getElementById(id);
     if (!raiz) return;
     raiz.setAttribute('aria-hidden', 'true');
@@ -707,6 +908,7 @@ class StudentUiAdapter:
         self._titulo_visto: str | None = None
         self._entregadas: set[tuple[str, str, str]] = set()
         self._peticiones: dict[str, str] = {}
+        self._historial_enviado: dict[str, str] = {}
     def log_action(self, reporter: str, action: str, *, clarification_id: str | None = None,
                    detail: str = "", at: float | None = None) -> None:
         """Evidencia de lo que hace el alumno (pagina /revision). Nunca rompe la interfaz."""
@@ -823,6 +1025,83 @@ class StudentUiAdapter:
             InsertClarificationCommand(session_id=self._session_id, requested_by_student=True)
         )
         return vista.text, (vista.announcement or "No hay ninguna aclaracion que insertar.")
+    # ------------------------------------------------------- aclaraciones anteriores
+    def previous_clarifications(self) -> list[dict]:
+        """Aclaraciones listas de la clase, la mas reciente primero, sin la que se muestra
+        arriba (la ultima)."""
+        repositorio = getattr(self._container, "clarifications", None)
+        if repositorio is None:
+            return []
+        ultima = self.latest_clarification_id()
+        notas = self._container.notes.get_or_create(self._session_id)
+        listas = [
+            c for c in repositorio.list_for_session(self._session_id, limit=1000)
+            if c.is_available and c.text and c.clarification_id.value != ultima
+        ]
+        listas.sort(key=lambda c: c.requested_at.timestamp() if c.requested_at else 0.0,
+                    reverse=True)
+        salida = []
+        for c in listas:
+            pizarra = c.slide.deck_id.value.startswith("pizarra-")
+            salida.append({
+                "id": c.clarification_id.value,
+                "donde": "Pizarra" if pizarra else f"Diapositiva {c.slide.number}",
+                "hora": c.requested_at.astimezone().strftime("%H:%M") if c.requested_at else "",
+                "texto": c.text,
+                "en_apuntes": notas.has_clarification(c.clarification_id),
+            })
+        return salida
+    def history_payload(self, reporter: str, *, force: bool = False) -> str | None:
+        """JSON para el puente de la lista; None si este alumno ya tiene la version actual
+        (asi no se reenvia cada segundo)."""
+        import json
+        try:
+            datos = json.dumps(
+                {"s": self._session_id.value, "items": self.previous_clarifications()},
+                ensure_ascii=False, separators=(",", ":"),
+            )
+        except Exception:
+            # La lista es un extra: si falla, la pagina del alumno sigue funcionando.
+            logger.exception("No se pudo preparar la lista de aclaraciones anteriores")
+            return None
+        clave = reporter or "anonimo"
+        if not force and self._historial_enviado.get(clave) == datos:
+            return None
+        self._historial_enviado[clave] = datos
+        return datos
+    def insert_previous_clarification(self, reporter: str, clarification_id: str
+                                      ) -> tuple[str, str | None]:
+        """Boton "Insertar en apuntes" de una aclaracion anterior: va a los apuntes de su
+        diapositiva. Devuelve el aviso y los apuntes si han cambiado."""
+        cid = (clarification_id or "").strip()
+        aclaracion = None
+        if cid and len(cid) <= 100:
+            try:
+                aclaracion = self._container.clarifications.get(ClarificationId(cid))
+            except (DomainError, ValueError):
+                aclaracion = None
+        if (aclaracion is None or aclaracion.session_id != self._session_id
+                or not aclaracion.is_available):
+            return "Esa aclaración ya no está disponible.", None
+        notas = self._container.notes.get_or_create(self._session_id)
+        if notas.has_clarification(aclaracion.clarification_id):
+            return "Esa aclaración ya está en tus apuntes.", None
+        self._container.insert_clarification.execute(InsertClarificationCommand(
+            session_id=self._session_id,
+            clarification_id=aclaracion.clarification_id,
+            requested_by_student=True,
+            in_its_section=True,
+        ))
+        if not self._container.notes.get_or_create(self._session_id).has_clarification(
+                aclaracion.clarification_id):
+            return "No se pudo insertar la aclaración.", None
+        self.log_action(reporter, "insertar_aclaracion_anterior", clarification_id=cid)
+        if aclaracion.slide.deck_id.value.startswith("pizarra-"):
+            mensaje = "Aclaración de la pizarra insertada al final de tus apuntes."
+        else:
+            mensaje = ("Aclaración insertada en tus apuntes de la diapositiva "
+                       f"{aclaracion.slide.number}.")
+        return mensaje, self.notes_text()
     def report_clarification(self, reporter: str) -> str:
         vista = self._container.get_latest_clarification.execute(self._session_id)
         tienda = getattr(self._container, "feedback", None)
@@ -1132,6 +1411,28 @@ def build_student_app(
                     value='<p class="feedback-status" role="status" aria-live="polite"></p>',
                     elem_id="no-entendi-estado",
                 )
+                # La lista la construye STUDENT_JS a partir de "historial-datos"; este
+                # bloque no se actualiza nunca desde Python para no mover el foco.
+                gr.HTML(
+                    """                    <section class="history">
+                      <button id="historial-toggle" class="history-toggle" type="button"
+                        aria-expanded="false" aria-controls="historial-contenido"
+                      >Aclaraciones anteriores (0)</button>
+                      <div id="historial-contenido" class="history-body" hidden>
+                        <p id="historial-vacio" class="history-empty" tabindex="-1"
+                        >Todavía no hay aclaraciones anteriores.</p>
+                        <ul id="historial-lista" class="history-list"
+                          aria-label="Aclaraciones anteriores"></ul>
+                      </div>
+                    </section>
+"""
+                )
+                historial_cid = gr.Textbox(
+                    value="", show_label=False, container=False, elem_id="historial-cid"
+                )
+                btn_historial_insertar = gr.Button(
+                    "Insertar aclaración anterior", elem_id="historial-insertar-btn"
+                )
                 output_session_title = gr.Textbox(
                     label="Título de la sesión",
                     interactive=True,
@@ -1177,6 +1478,7 @@ def build_student_app(
         beep_trigger = gr.HTML(value=_bridge_value(""), elem_id="beep-trigger")
         puente_locucion = gr.HTML(value=_bridge_value(""), elem_id="puente-locucion")
         descarga_url = gr.HTML(value=_bridge_value(""), elem_id="descarga-trigger")
+        historial_datos = gr.HTML(value=_bridge_value(""), elem_id="historial-datos")
         tts_audio = gr.Audio(
             value=None,
             label="Audio asistente",
@@ -1192,12 +1494,16 @@ def build_student_app(
                     f'{html_lib.escape(mensaje)}{marca}</p>')
         def _quien(request) -> str:
             return getattr(request, "session_hash", None) or "anonimo"
+        def _historial(request, *, force: bool = False):
+            datos = ui.history_payload(_quien(request), force=force)
+            return _bridge_value(datos) if datos is not None else gr.update()
         def on_tick(texto_notas: str, titulo: str, request=None):
             if ui.follow_latest_session():
                 aclaracion, aclaracion_id = ui.clarification_state()
                 if aclaracion:
                     ui.note_delivery(_quien(request), aclaracion_id)
                 return (
+                    _historial(request, force=True),
                     gr.update(value=ui.notes_text()),
                     _bridge_value(ui.slide_label()),
                     gr.update(value=aclaracion),
@@ -1220,6 +1526,7 @@ def build_student_app(
                 ui.note_delivery(_quien(request), aclaracion_id)
             estado_peticion = ui.request_status(_quien(request))
             return (
+                _historial(request),
                 gr.update(value=nuevo) if nuevo is not None else gr.update(),
                 _bridge_value(ui.slide_label()),
                 aclaracion or gr.update(),
@@ -1260,6 +1567,11 @@ def build_student_app(
             return _estado(mensaje), (gr.update(value=notas) if notas is not None else gr.update())
         def on_pedir(request=None):
             return _estado(ui.request_clarification(_quien(request)))
+        def on_insertar_anterior(cid: str, request=None):
+            mensaje, notas = ui.insert_previous_clarification(_quien(request), cid)
+            return (_estado(mensaje),
+                    gr.update(value=notas) if notas is not None else gr.update(),
+                    _historial(request))
         def on_insertar(request=None):
             texto, _ = ui.insert_clarification()
             ui.log_action(_quien(request), "insertar_aclaracion",
@@ -1283,6 +1595,7 @@ def build_student_app(
             ui.log_action(_quien(request), "conectado")
             aclaracion, _ = ui.clarification_state()
             return (
+                _historial(request, force=True),
                 ui.notes_text(),
                 ui.session_title(),
                 _bridge_value(ui.slide_label()),
@@ -1308,6 +1621,10 @@ def build_student_app(
         btn_insuficiente.click(on_insuficiente, outputs=[estado_no_entendi])
         btn_erronea.click(on_erronea, outputs=[estado_no_entendi])
         btn_insert_aclaracion.click(on_insertar, outputs=[output_notas_alumno])
+        btn_historial_insertar.click(
+            on_insertar_anterior, inputs=[historial_cid],
+            outputs=[estado_no_entendi, output_notas_alumno, historial_datos],
+        )
         btn_jump_slide_notes.click(on_ir, outputs=[])
         btn_descargar_notas.click(
             on_descargar_bruto, inputs=[output_notas_alumno], outputs=[descarga_url]
@@ -1318,12 +1635,13 @@ def build_student_app(
         # Gradio inyecta la peticion segun la anotacion; con "from __future__ import
         # annotations" seria una cadena que no sabe resolver dentro de esta funcion.
         for manejador in (on_tick, on_escuchar, on_no_entendi, on_pedir, on_revisar, on_correcta, on_insuficiente, on_erronea,
-                           on_insertar, on_ir,
+                           on_insertar, on_insertar_anterior, on_ir,
                            on_descargar_bruto, on_descargar_procesado, on_load):
             manejador.__annotations__ = {"request": gr.Request}
         demo.load(
             on_load,
             outputs=[
+                historial_datos,
                 output_notas_alumno,
                 output_session_title,
                 output_slide_text,
@@ -1340,6 +1658,7 @@ def build_student_app(
             on_tick,
             inputs=[output_notas_alumno, output_session_title],
             outputs=[
+                historial_datos,
                 output_notas_alumno,
                 output_slide_text,
                 output_respuesta,

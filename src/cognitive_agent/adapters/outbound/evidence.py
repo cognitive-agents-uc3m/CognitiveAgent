@@ -41,6 +41,7 @@ ACCIONES_ALUMNO = {
     "valoracion_insuficiente": "Valora la aclaración como insuficiente",
     "valoracion_erronea": "Valora la aclaración como errónea",
     "insertar_aclaracion": "Inserta la aclaración en sus apuntes",
+    "insertar_aclaracion_anterior": "Inserta una aclaración anterior en sus apuntes",
     "ir_a_notas": "Va a las notas de la diapositiva",
     "descargar_notas": "Descarga sus apuntes",
     "descargar_notas_formateadas": "Descarga sus apuntes formateados",
@@ -346,7 +347,8 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
             "no_entendi": por_accion.get("no_entendi", 0),
             "peticiones_alumno": sum(1 for f in filas if f["origin"] == "alumno"),
             "escuchas": por_accion.get("escuchar", 0),
-            "inserciones": por_accion.get("insertar_aclaracion", 0),
+            "inserciones": (por_accion.get("insertar_aclaracion", 0)
+                            + por_accion.get("insertar_aclaracion_anterior", 0)),
             "para_revisar": por_accion.get("revisar_luego", 0),
             "valoraciones_correctas": sum(por_valor["correcta"].values()),
             "valoraciones_insuficientes": sum(por_valor["insuficiente"].values()),

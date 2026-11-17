@@ -54,6 +54,8 @@ class InsertClarificationCommand:
     session_id: SessionId
     clarification_id: ClarificationId | None = None
     requested_by_student: bool = True
+    # Aclaracion anterior: va a los apuntes de su diapositiva en vez de al final.
+    in_its_section: bool = False
 @dataclass(frozen=True, slots=True)
 class ExportNotesCommand:
     session_id: SessionId
