@@ -321,6 +321,19 @@
   }
   .btn-secondary:hover:not(:disabled) { background: #eff6ff; border-color: #2563eb; }
   .btn-secondary:disabled { opacity: 1; cursor: not-allowed; background: #e2e8f0; color: #334155; border-color: #b7c4d6; }
+  .mode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .mode-row[hidden], #mode-status[hidden] { display: none; }
+  .mode-row > span { font-weight: 700; font-size: 0.85rem; color: #172033; }
+  .mode-switch { display: inline-flex; border: 1.5px solid #93b4e8; border-radius: 8px; overflow: hidden; }
+  .mode-switch button {
+    padding: 8px 14px; background: white; color: #1d4ed8; font-weight: 700; font-size: 0.85rem;
+    border: none; cursor: pointer; font-family: inherit;
+  }
+  .mode-switch button + button { border-left: 1.5px solid #93b4e8; }
+  .mode-switch button[aria-pressed="true"] { background: #1d4ed8; color: white; }
+  .mode-switch button#mode-pizarra[aria-pressed="true"] { background: #b45309; }
+  .mode-switch button:focus-visible { outline: 3px solid #1a73e8; outline-offset: -3px; }
+  .mode-warning { color: #9a3412 !important; font-weight: 700; }
   .btn-danger {
     padding: 9px 16px; background: #fef2f2; color: #991b1b; font-weight: 700;
     font-size: 0.85rem; border: 1.5px solid #ef4444; border-radius: 8px;
@@ -537,6 +550,16 @@
           <h2 class="section-label" id="gesture-title">Cámara · detección de apuntado</h2>
           <button class="btn-secondary" id="gesture-toggle" type="button" aria-pressed="false">Activar cámara</button>
         </div>
+        <!-- Solo con PDF: elige de dónde salen las aclaraciones. No cambia la diapositiva
+             actual ni la ventana de proyección. -->
+        <div class="mode-row" id="mode-row" hidden>
+          <span id="mode-label">Aclarar desde:</span>
+          <div class="mode-switch" role="group" aria-labelledby="mode-label">
+            <button type="button" id="mode-diapositiva" aria-pressed="true">Diapositiva</button>
+            <button type="button" id="mode-pizarra" aria-pressed="false">Pizarra</button>
+          </div>
+        </div>
+        <p class="estado" id="mode-status" role="status" hidden></p>
         <label for="gesture-camera">Cámara para los gestos</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="gesture-camera" style="min-width:0;max-width:100%;flex:1;"><option value="">Automática: cámara USB</option></select>
@@ -716,6 +739,7 @@ async function iniciar() {
     conectarEventos();
     vigilarValoraciones(true);
     vigilarProyeccionRemota(true);
+    pintarModo(null);  // clase nueva: sin PDF todavía, no hay nada que elegir
   } catch (e) { fallar(e.message); }
 }
 async function enviarTitulo() {
@@ -755,12 +779,59 @@ async function subirPdf(archivo) {
     $('upload-text').textContent = archivo.name;
     $('btn-reintentar').disabled = false;
     pintarDiapositiva(d);
+    leerModo();  // con un PDF nuevo el servidor vuelve a «Diapositiva»
     if(d.precompute)vigilarPreproceso();
   } catch (e) {
     $('upload-text').textContent = 'Error al subir el PDF';
     fallar(e.message);
   }
 }
+// ---- Modo de las aclaraciones (solo con PDF). «Diapositiva» es lo de siempre; «Pizarra»
+// obliga a usar la foto de la cámara. La diapositiva actual y /proyeccion no cambian.
+App.modo = 'diapositiva';
+function camaraActiva() { return $('gesture-toggle').getAttribute('aria-pressed') === 'true'; }
+function pintarEstadoModo() {
+  const estado = $('mode-status');
+  const visible = !$('mode-row').hidden;
+  estado.hidden = !visible;
+  estado.classList.remove('mode-warning');
+  if (!visible) { estado.textContent = ''; return; }
+  if (App.modo !== 'pizarra') {
+    estado.textContent = 'Las aclaraciones salen del PDF (o de la foto si la descripción de la diapositiva aún no está lista).';
+  } else if (!camaraActiva()) {
+    estado.textContent = 'Atención: la cámara está apagada. Actívala o las aclaraciones fallarán por falta de foto.';
+    estado.classList.add('mode-warning');
+  } else {
+    estado.textContent = 'Las aclaraciones salen de la foto de la cámara con la calibración actual. La proyección sigue mostrando la diapositiva.';
+  }
+}
+function pintarModo(d) {
+  App.modo = d && d.mode === 'pizarra' ? 'pizarra' : 'diapositiva';
+  $('mode-row').hidden = !(d && d.available);
+  $('mode-diapositiva').setAttribute('aria-pressed', String(App.modo === 'diapositiva'));
+  $('mode-pizarra').setAttribute('aria-pressed', String(App.modo === 'pizarra'));
+  pintarEstadoModo();
+}
+async function leerModo() {
+  if (!App.sessionId) { pintarModo(null); return; }
+  try { pintarModo(await api('GET', `/api/teacher/sessions/${App.sessionId}/clarification-mode`)); }
+  catch (_) { pintarModo(null); }
+}
+async function cambiarModo(modo) {
+  if (!App.sessionId || modo === App.modo) return;
+  try {
+    const d = await api('PUT', `/api/teacher/sessions/${App.sessionId}/clarification-mode`, { mode: modo });
+    pintarModo(d);
+    mensaje('assistant', d.mode === 'pizarra'
+      ? '(Modo Pizarra activado: las aclaraciones saldrán de la foto de la cámara. La proyección sigue mostrando la diapositiva.)'
+      : '(Modo Diapositiva activado: las aclaraciones vuelven a salir del PDF.)', 'jev-no-clarification');
+    avisar(d.mode === 'pizarra' ? 'Modo Pizarra activado.' : 'Modo Diapositiva activado.');
+  } catch (e) { fallar('No se pudo cambiar el modo: ' + e.message); }
+}
+$('mode-diapositiva').addEventListener('click', () => cambiarModo('diapositiva'));
+$('mode-pizarra').addEventListener('click', () => cambiarModo('pizarra'));
+// El aviso de cámara apagada se actualiza solo al encender o apagar la cámara.
+new MutationObserver(pintarEstadoModo).observe($('gesture-toggle'), { attributes: true, attributeFilter: ['aria-pressed'] });
 async function moverDiapositiva(delta) {
   if (!App.sessionId) return;
   try { pintarDiapositiva(await api('POST', `/api/teacher/sessions/${App.sessionId}/slide`, { delta })); }
@@ -1149,6 +1220,7 @@ async function finalizar() {
     vigilarValoraciones(false);
     vigilarProyeccionRemota(false);
     habilitar(false);
+    pintarModo(null);
     $('class-finished-banner').classList.add('visible');
     mostrarResumenValoraciones(App.sessionId);
     $('class-status-text').textContent = 'Clase finalizada.';

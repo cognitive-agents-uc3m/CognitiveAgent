@@ -1042,10 +1042,9 @@ class StudentUiAdapter:
                     reverse=True)
         salida = []
         for c in listas:
-            pizarra = c.slide.deck_id.value.startswith("pizarra-")
             salida.append({
                 "id": c.clarification_id.value,
-                "donde": "Pizarra" if pizarra else f"Diapositiva {c.slide.number}",
+                "donde": c.place_label,
                 "hora": c.requested_at.astimezone().strftime("%H:%M") if c.requested_at else "",
                 "texto": c.text,
                 "en_apuntes": notas.has_clarification(c.clarification_id),
@@ -1096,8 +1095,11 @@ class StudentUiAdapter:
                 aclaracion.clarification_id):
             return "No se pudo insertar la aclaración.", None
         self.log_action(reporter, "insertar_aclaracion_anterior", clarification_id=cid)
-        if aclaracion.slide.deck_id.value.startswith("pizarra-"):
+        if aclaracion.in_whiteboard_class:
             mensaje = "Aclaración de la pizarra insertada al final de tus apuntes."
+        elif aclaracion.whiteboard_during_slides:
+            mensaje = ("Aclaración de la pizarra insertada en tus apuntes de la diapositiva "
+                       f"{aclaracion.slide.number}.")
         else:
             mensaje = ("Aclaración insertada en tus apuntes de la diapositiva "
                        f"{aclaracion.slide.number}.")
@@ -1178,7 +1180,8 @@ class StudentUiAdapter:
                 slide=aclaracion.slide,
                 text=texto,
                 at=self._container.clock.now(),
-                whiteboard=aclaracion.slide.deck_id.value.startswith("pizarra-"),
+                whiteboard=aclaracion.in_whiteboard_class,
+                whiteboard_during_slides=aclaracion.whiteboard_during_slides,
             )
         return "Marcada para revisar. La tienes en tus apuntes.", self.notes_text()
     def request_clarification(self, reporter: str) -> str:

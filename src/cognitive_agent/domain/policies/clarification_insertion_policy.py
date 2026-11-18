@@ -55,7 +55,9 @@ class ClarificationInsertionPolicy:
                 announcement="Esa aclaracion ya estaba en tus apuntes.",
             )
         # Las aclaraciones de pizarra no tienen diapositiva: siempre van al final.
-        pizarra = clarification.slide.deck_id.value.startswith("pizarra-")
+        pizarra = clarification.in_whiteboard_class
+        # Modo Pizarra con PDF: es de la pizarra, pero se explico durante una diapositiva.
+        pizarra_con_pdf = clarification.whiteboard_during_slides
         en_su_seccion = in_its_section and not pizarra
         if en_su_seccion:
             entry = notes.insert_clarification_in_section(
@@ -64,6 +66,7 @@ class ClarificationInsertionPolicy:
                 text=clarification.text,
                 at=at,
                 generated_at=clarification.requested_at,
+                whiteboard=pizarra_con_pdf,
             )
         else:
             entry = notes.insert_clarification(
@@ -71,15 +74,22 @@ class ClarificationInsertionPolicy:
                 slide=clarification.slide,
                 text=clarification.text,
                 at=at,
+                whiteboard=pizarra_con_pdf,
             )
         if entry is None:
             return InsertionOutcome(InsertionDecision.ALREADY_PRESENT)
         announcement = ""
         if self._announce:
             if en_su_seccion:
+                de = "de la pizarra " if pizarra_con_pdf else ""
                 announcement = (
-                    "Aclaracion insertada en tus apuntes de la diapositiva "
+                    f"Aclaracion {de}insertada en tus apuntes de la diapositiva "
                     f"{clarification.slide.number}."
+                )
+            elif pizarra_con_pdf:
+                announcement = (
+                    f"Aclaracion de la pizarra (diapositiva {clarification.slide.number}) "
+                    "insertada al final de tus apuntes."
                 )
             elif pizarra:
                 announcement = "Aclaracion de la pizarra insertada al final de tus apuntes."

@@ -360,9 +360,12 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
         )
     else:
         detector = rules_detector
-    from ...adapters.outbound.whiteboard import ModeRoutingClarificationGenerator, SnapshotStore, PhotoClarificationGenerator
+    from ...adapters.outbound.whiteboard import (
+        ClarificationModeStore, ModeRoutingClarificationGenerator, SnapshotStore, PhotoClarificationGenerator,
+    )
     from modulo_pizarra.pizarra import GeminiWhiteboardModel
     snapshots=SnapshotStore(settings.data_dir/'snapshot-review')
+    clarification_mode=ClarificationModeStore()
     photo_model=GeminiWhiteboardModel(model_id=settings.llm.clarification_model,project=settings.llm.gcp_project,location=settings.llm.gcp_location,default_timeout=settings.llm.request_timeout_seconds)
     generator=ModeRoutingClarificationGenerator(
         slides=PromptEvidenceGenerator(PromptedClarificationGenerator(
@@ -372,6 +375,7 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
             temperature=settings.llm.temperature,
         ), prompts, evidence),
         photo=PhotoClarificationGenerator(snapshots,photo_model,max_words=settings.clarification.max_words),
+        mode_of=clarification_mode.get,
     )
     notes_processor = (
         PassthroughNotesProcessor()
@@ -620,6 +624,7 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
             "PyMuPDF o Pillow no disponibles: preprocesado de presentaciones desactivado."
         )
     container.snapshots=snapshots
+    container.clarification_mode = clarification_mode
     container.evidence = evidence
     from ...adapters.outbound.feedback import ClarificationFeedbackStore
     container.feedback = ClarificationFeedbackStore(

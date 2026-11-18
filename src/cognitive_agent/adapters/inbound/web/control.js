@@ -152,6 +152,13 @@ function renderStudent(d) {
     : [el('tr', {}, el('td', { colspan: '4', class: 'empty', text: 'El alumno todavía no ha hecho nada en esta clase.' }))]));
 }
 
+function renderTeacher(d) {
+  const rows = (d.teacher_actions || []).slice().reverse();
+  $('teacher').tBodies[0].replaceChildren(...(rows.length ? rows.map(a => el('tr', {},
+    el('td', { text: hora(a.at) }), el('td', { text: a.label }), el('td', { text: a.detail || '' })))
+    : [el('tr', {}, el('td', { colspan: '3', class: 'empty', text: 'Sin acciones del profesor registradas.' }))]));
+}
+
 async function renderConversation() {
   try {
     const r = await fetch(`/api/classroom/sessions/${selected}/conversation/export`, { cache: 'no-store' });
@@ -169,7 +176,7 @@ async function refreshSummary() {
     const signature = JSON.stringify(d);
     if (signature === lastSignature) return;
     lastSignature = signature;
-    renderSummary(d); renderLatency(d); renderClarifications(d); renderStudent(d);
+    renderSummary(d); renderLatency(d); renderClarifications(d); renderStudent(d); renderTeacher(d);
     await renderConversation();
     $('problem').textContent = '';
   } catch (e) { $('problem').textContent = e.message; }

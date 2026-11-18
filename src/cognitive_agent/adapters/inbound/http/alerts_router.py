@@ -41,6 +41,9 @@ def _cid(registro) -> str | None:
 def _donde(aclaracion) -> str:
     if aclaracion is None or getattr(aclaracion, "slide", None) is None:
         return ""
+    lugar = getattr(aclaracion, "place_label", None)
+    if isinstance(lugar, str):
+        return lugar
     if aclaracion.slide.deck_id.value.startswith("pizarra-"):
         return "Pizarra"
     return f"Diapositiva {aclaracion.slide.number}"

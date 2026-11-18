@@ -29,6 +29,15 @@ EVENTOS_REGISTRADOS = frozenset({
     "ClarificationRequested", "ClarificationReady", "ClarificationFailed",
 })
 
+ACCIONES_PROFESOR = {
+    "microfono_activado": "Activa el micrófono",
+    "microfono_desactivado": "Desactiva el micrófono",
+    "camara_activada": "Activa la cámara",
+    "camara_desactivada": "Desactiva la cámara",
+    "modo_pizarra": "Cambia a modo Pizarra (aclaraciones desde la cámara)",
+    "modo_diapositiva": "Cambia a modo Diapositiva (aclaraciones desde el PDF)",
+}
+
 ACCIONES_ALUMNO = {
     "conectado": "Abre la página del alumno",
     "aclaracion_recibida": "Recibe una aclaración en pantalla",
@@ -315,6 +324,12 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
     for a in acciones:
         por_accion[a["action"]] = por_accion.get(a["action"], 0) + 1
 
+    acciones_profesor = [{
+        "at": r["at"], "action": r.get("action"),
+        "label": ACCIONES_PROFESOR.get(r.get("action"), r.get("action")),
+        "detail": r.get("detail", ""),
+    } for r in records if r.get("kind") == "profesor"]
+
     inicio, fin = _ts(getattr(session, "started_at", None)), _ts(getattr(session, "ended_at", None))
     deck = getattr(session, "deck", None)
     estados = [f["status"] for f in filas]
@@ -359,6 +374,7 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
         "clarifications": filas,
         "student_actions": acciones,
         "student_action_counts": por_accion,
+        "teacher_actions": acciones_profesor,
         "phrases": [{k: f.get(k) for k in ("at", "source", "text", "detected", "expression", "reason",
                                            "clarification_id", "slide_number", "client_ended_at",
                                            "received_at", "processed_at")} for f in frases],

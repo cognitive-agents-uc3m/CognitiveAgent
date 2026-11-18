@@ -2,6 +2,7 @@ from __future__ import annotations
 import logging
 import time
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from ....application.dto import (
     AudioChunk,
@@ -96,6 +97,7 @@ def load_deck(session_id: str, body: LoadDeckBody, container: Container = Depend
             source_name=body.source_name,
         )
     )
+    _cambiar_modo(container, session_id, "diapositiva", motivo="PDF cargado")
     return slide_payload(view)
 @router.post("/sessions/{session_id}/slide")
 def change_slide(
@@ -211,6 +213,8 @@ async def upload_deck(
             source_name=info.path,
         )
     )
+    # Con un PDF nuevo se vuelve a aclarar desde las diapositivas.
+    _cambiar_modo(container, sid.value, "diapositiva", motivo="PDF subido")
     progress = None
     if container.precompute is not None:
         progress = container.precompute.enqueue(
@@ -300,6 +304,55 @@ def _clic_reciente(session_id: str, slide) -> dict | None:
     if not clic or slide is None or clic["index"] != slide.index or time.time() - clic["at"] > 10:
         return None
     return {"x": clic["x"], "y": clic["y"], "at": clic["at"]}
+# ---------------------------------------------------------------- modo de las aclaraciones
+# "diapositiva": lo de siempre (desde el PDF si la descripcion esta lista; si no, foto).
+# "pizarra": siempre desde la foto de la camara. No toca la diapositiva actual ni la
+# proyeccion: solo de donde sale la aclaracion.
+class ClarificationModeBody(BaseModel):
+    mode: str = Field(pattern="^(diapositiva|pizarra)$")
+
+
+def _cambiar_modo(container, session_id: str, modo: str, *, motivo: str = "") -> bool:
+    tienda = getattr(container, "clarification_mode", None)
+    if tienda is None:
+        return False
+    anterior = tienda.set(session_id, modo)
+    if anterior == modo:
+        return False
+    logger.info("Modo de aclaracion de %s: %s -> %s %s", session_id, anterior, modo, motivo)
+    evidence = getattr(container, "evidence", None)
+    if evidence is not None:
+        evidence.record(session_id, "profesor", action=f"modo_{modo}", detail=motivo)
+    return True
+
+
+def _modo_payload(container, session_id: str) -> dict:
+    session = container.sessions.require(session_id_of(session_id))
+    deck = session.deck
+    con_pdf = deck is not None and not deck.deck_id.value.startswith("pizarra-")
+    tienda = getattr(container, "clarification_mode", None)
+    if not con_pdf:
+        modo = "pizarra"  # sin PDF solo existe la pizarra, como siempre
+    else:
+        modo = tienda.get(session_id) if tienda is not None else "diapositiva"
+    return {"mode": modo, "has_slides": con_pdf, "available": tienda is not None and con_pdf}
+
+
+@router.get("/sessions/{session_id}/clarification-mode")
+def get_clarification_mode(session_id: str, container: Container = Depends(get_container)):
+    return _modo_payload(container, session_id)
+
+
+@router.put("/sessions/{session_id}/clarification-mode")
+def set_clarification_mode(session_id: str, body: ClarificationModeBody,
+                           container: Container = Depends(get_container)):
+    estado = _modo_payload(container, session_id)
+    if not estado["available"]:
+        raise HTTPException(status_code=409, detail="Sin PDF cargado: las aclaraciones ya salen de la pizarra.")
+    _cambiar_modo(container, session_id, body.mode, motivo="profesor")
+    return _modo_payload(container, session_id)
+
+
 @router.get("/sessions/{session_id}/feedback")
 def clarification_feedback(session_id: str, container: Container = Depends(get_container)):
     """Cuantas veces han pulsado los alumnos "No entendi" en la ventana configurada."""

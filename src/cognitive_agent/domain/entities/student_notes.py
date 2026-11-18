@@ -60,8 +60,15 @@ class StudentNotes:
         text: str,
         at: datetime,
         whiteboard: bool = False,
+        whiteboard_during_slides: bool = False,
     ) -> ClarificationNoteEntry | None:
         """Linea "[Revisar ...]" para que el alumno repase despues una aclaracion."""
+        if whiteboard:
+            plantilla = "[Revisar — Pizarra]"
+        elif whiteboard_during_slides:
+            plantilla = "[Revisar — Pizarra (diapositiva {number})]"
+        else:
+            plantilla = "[Revisar — Diapositiva {number}]"
         if self.has_review(clarification_id):
             return None
         entry = ClarificationNoteEntry(
@@ -72,7 +79,7 @@ class StudentNotes:
             slide=slide,
             tag=ClarificationTag(
                 slide=slide, text=text,
-                template="[Revisar — Pizarra]" if whiteboard else "[Revisar — Diapositiva {number}]",
+                template=plantilla,
             ),
             clarification_id=clarification_id,
         )
@@ -140,6 +147,13 @@ class StudentNotes:
         from dataclasses import replace as _replace
         self.entries = [_replace(e, sequence=i) for i, e in enumerate(self.entries)]
         self._next_sequence = len(self.entries)
+    def clarification_template(self, whiteboard: bool = False) -> str:
+        """Etiqueta de la aclaracion en los apuntes. whiteboard=True: salio de la foto de
+        la pizarra mientras habia PDF -> "[Aclaración — Pizarra (diapositiva 4)]"."""
+        plantilla = self.clarification_tag_template
+        if whiteboard:
+            return plantilla.replace("Diapositiva {number}", "Pizarra (diapositiva {number})")
+        return plantilla
     def insert_clarification(
         self,
         *,
@@ -147,6 +161,7 @@ class StudentNotes:
         slide: SlideIdentifier,
         text: str,
         at: datetime,
+        whiteboard: bool = False,
     ) -> ClarificationNoteEntry | None:
         if self.has_clarification(clarification_id):
             return None
@@ -157,7 +172,7 @@ class StudentNotes:
             source=ContentSource.LLM,
             slide=slide,
             tag=ClarificationTag(
-                slide=slide, text=text, template=self.clarification_tag_template
+                slide=slide, text=text, template=self.clarification_template(whiteboard)
             ),
             clarification_id=clarification_id,
         )
@@ -171,6 +186,7 @@ class StudentNotes:
         text: str,
         at: datetime,
         generated_at: datetime | None = None,
+        whiteboard: bool = False,
     ) -> ClarificationNoteEntry | None:
         """Aclaracion anterior: va al final de los apuntes de SU diapositiva, no al final.
 
@@ -186,7 +202,7 @@ class StudentNotes:
             source=ContentSource.LLM,
             slide=slide,
             tag=ClarificationTag(
-                slide=slide, text=text, template=self.clarification_tag_template
+                slide=slide, text=text, template=self.clarification_template(whiteboard)
             ),
             clarification_id=clarification_id,
         )

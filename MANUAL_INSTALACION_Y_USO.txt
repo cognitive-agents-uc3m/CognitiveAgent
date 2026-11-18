@@ -158,6 +158,7 @@ Marcar las cuatro esquinas del área que contiene la pizarra o la proyección en
 2) Superior derecha.
 3) Inferior derecha.
 4) Inferior izquierda.
+Con PDF cargado, debajo de «Activar cámara» aparece «Aclarar desde: Diapositiva | Pizarra». Diapositiva es el comportamiento de siempre (desde el PDF, o desde la foto si la descripción aún no está lista). Pizarra obliga a aclarar desde la foto de la cámara con la calibración que haya en ese momento, para cuando se combinan PDF y pizarra. Solo cambia de dónde sale la aclaración: la diapositiva actual, la ventana de proyección y los apuntes del alumno no cambian. El alumno ve esas aclaraciones como «Pizarra (diapositiva N)». Al subir otro PDF se vuelve a Diapositiva. Si se elige Pizarra con la cámara apagada, la página avisa. Cada cambio queda en Revisión, en «Acciones del profesor».
 Mantener fija la cámara después de calibrar. Recalibrar si se cambia la posición de la cámara o la zona proyectada.
 Cuando se detecta un punto de apuntado válido, el módulo lo marca y genera una ampliación para Gemini. El punto del gesto es aproximado.
 Si no se detecta un punto válido, la plataforma puede solicitar la aclaración utilizando la foto sin esa marca.

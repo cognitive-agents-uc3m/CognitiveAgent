@@ -69,12 +69,34 @@ class SnapshotStore:
             if not session_id or record['session_id']==session_id:result.append(record)
             if len(result)>=100:break
         return result
+class ClarificationModeStore:
+    """Modo elegido por el profesor en /profesor para cada clase.
+
+    "diapositiva" (por defecto) es el comportamiento automatico de siempre; "pizarra"
+    obliga a aclarar desde la foto de la camara aunque haya PDF. Solo cambia de donde sale
+    la aclaracion: la diapositiva actual, la proyeccion y los apuntes siguen igual."""
+    MODOS=('diapositiva','pizarra')
+    def __init__(self):
+        self._modos={}
+        self._lock=threading.Lock()
+    def get(self, session_id):
+        with self._lock:return self._modos.get(str(session_id),'diapositiva')
+    def set(self, session_id, mode):
+        if mode not in self.MODOS:raise ValueError(f'Modo desconocido: {mode}')
+        with self._lock:
+            anterior=self._modos.get(str(session_id),'diapositiva')
+            self._modos[str(session_id)]=mode
+        return anterior
 class ModeRoutingClarificationGenerator:
     name='mode-routing'
-    def __init__(self, slides, photo):
+    def __init__(self, slides, photo, mode_of=None):
         self.slides=slides
         self.photo=photo
+        self.mode_of=mode_of
     def generate(self, context):
+        # Modo Pizarra elegido por el profesor: siempre desde la foto de la camara.
+        if self.mode_of is not None and self.mode_of(context.session_id.value)=='pizarra':
+            return self.photo.generate(context)
         # Con descripcion lista se aclara desde el PDF; sin ella, desde la foto de la camara.
         return (self.slides if context.slide_description else self.photo).generate(context)
 class KnownDetection:

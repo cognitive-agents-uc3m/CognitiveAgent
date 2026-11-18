@@ -100,6 +100,7 @@ interacciones_alumno.csv    Lo que hizo cada alumno (anonimizado como Alumno 1, 
                             En latencias.csv, rating_correct / rating_insufficient /
                             rating_wrong cuentan cuántos alumnos valoraron cada aclaración
                             como «correcta», «insuficiente» o «errónea» (la última de cada uno).
+acciones_profesor.csv       Micrófono, cámara y cambios de modo Diapositiva / Pizarra, con su hora.
 no_entendi.csv              Aclaraciones marcadas con «No entendí», con veces y alumnos.
 conversacion.txt            Conversación profesor–IA tal como la vio el profesor.
 prompts/                    Prompt exacto enviado al modelo para cada aclaración.
@@ -156,6 +157,9 @@ def export(session_id: str, container=Depends(get_container)):
         z.writestr("interacciones_alumno.csv", _csv(
             [{**a, "hora": _hora(a["at"])} for a in datos["student_actions"]],
             ["hora", "student", "action", "label", "clarification_id", "detail"]))
+        z.writestr("acciones_profesor.csv", _csv(
+            [{**a, "hora": _hora(a["at"])} for a in datos.get("teacher_actions", [])],
+            ["hora", "action", "label", "detail"]))
         z.writestr("no_entendi.csv", _csv(
             datos["feedback"], ["clarification_id", "slide_number", "count", "students",
                                 "clarification_text"]))

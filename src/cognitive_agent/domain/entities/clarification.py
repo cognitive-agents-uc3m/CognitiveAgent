@@ -85,6 +85,28 @@ class Clarification:
     def mark_inserted(self) -> "Clarification":
         return replace(self, inserted_into_notes=True)
     @property
+    def in_whiteboard_class(self) -> bool:
+        """Clase sin PDF: la "diapositiva" es ficticia (mazo pizarra-<sesion>)."""
+        return self.slide.deck_id.value.startswith("pizarra-")
+    @property
+    def whiteboard_during_slides(self) -> bool:
+        """Salio de la foto de la camara (modo Pizarra de /profesor) mientras habia PDF.
+        Todas nacen con el prompt de pizarra; las del PDF lo cambian al terminar."""
+        return (
+            not self.in_whiteboard_class
+            and self.status is ClarificationStatus.READY
+            and self.prompt_ref is not None
+            and self.prompt_ref.name == "aclaracion_pizarra"
+        )
+    @property
+    def place_label(self) -> str:
+        """Como se nombra al alumno: "Pizarra", "Pizarra (diapositiva 4)" o "Diapositiva 4"."""
+        if self.in_whiteboard_class:
+            return "Pizarra"
+        if self.whiteboard_during_slides:
+            return f"Pizarra (diapositiva {self.slide.number})"
+        return f"Diapositiva {self.slide.number}"
+    @property
     def is_available(self) -> bool:
         return self.status.is_available_to_student and bool(self.text.strip())
     def is_stale_for(self, current_slide: SlideIdentifier | None) -> bool:
