@@ -23,7 +23,11 @@ async def stream_events(
     sid = session_id_of(session_id)
     queue: asyncio.Queue[DomainEvent] = asyncio.Queue(maxsize=256)
     loop = asyncio.get_running_loop()
+    es_privado = getattr(container.events, "is_private", None)
     def on_event(event: DomainEvent) -> None:
+        # Las preguntas escritas del alumno no se muestran al profesor.
+        if callable(es_privado) and es_privado(event):
+            return
         if event.session_id == sid:
             loop.call_soon_threadsafe(_offer, queue, event)
     unsubscribe = container.events.subscribe(on_event)

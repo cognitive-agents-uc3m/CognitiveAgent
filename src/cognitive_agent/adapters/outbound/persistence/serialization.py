@@ -288,6 +288,7 @@ def clarification_to_dict(clarification: Clarification) -> dict:
         "output_tokens": clarification.output_tokens,
         "listened": clarification.listened,
         "inserted_into_notes": clarification.inserted_into_notes,
+        "student_question": clarification.student_question,
     }
 def clarification_from_dict(data: dict) -> Clarification:
     expression_data = data.get("trigger_expression")
@@ -323,6 +324,7 @@ def clarification_from_dict(data: dict) -> Clarification:
             else (float(data["jev_probability"]) if data.get("jev_probability") is not None else None)
         ),
         text=data.get("text", ""),
+        student_question=str(data.get("student_question") or ""),
         status=ClarificationStatus(data.get("status", ClarificationStatus.PENDING.value)),
         requested_at=_parse_dt(data.get("requested_at")),
         completed_at=_parse_dt(data.get("completed_at")),

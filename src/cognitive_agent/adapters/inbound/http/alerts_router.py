@@ -60,6 +60,10 @@ def build_alerts(container, session) -> list[dict]:
     for n, r in enumerate(registros):
         tipo = titulo = detalle = ""
         cid = _cid(r)
+        # Las preguntas escritas del alumno (y lo que haga con sus respuestas) no se
+        # muestran al profesor.
+        if cid and getattr(_aclaracion(container, cid, cache), "is_student_question", False) is True:
+            continue
         if r.get("kind") == "alumno" and r.get("action") == "no_entendi":
             aclaracion = _aclaracion(container, cid, cache)
             tipo, titulo = "no_entendi", "Un alumno no ha entendido la aclaración"

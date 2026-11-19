@@ -140,8 +140,8 @@ def export(session_id: str, container=Depends(get_container)):
         etapas = [k for k, _ in ETAPAS]
         z.writestr("latencias.csv", _csv(
             [{**f, "hora": _hora(f["requested_at"])} for f in filas],
-            ["hora", "clarification_id", "mode", "status", "slide_number", "expression",
-             "trigger_fragment", *etapas, "total_hasta", "model", "input_tokens", "output_tokens",
+            ["hora", "clarification_id", "origin", "mode", "status", "slide_number", "expression",
+             "student_question", "trigger_fragment", *etapas, "total_hasta", "model", "input_tokens", "output_tokens",
              "jev_probability", "no_entendi", "rating_correct", "rating_insufficient", "rating_wrong",
              "text", "error"]))
         z.writestr("latencias_resumen.csv", _csv(

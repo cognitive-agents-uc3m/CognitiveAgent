@@ -42,7 +42,8 @@ ACCIONES_ALUMNO = {
     "conectado": "Abre la página del alumno",
     "aclaracion_recibida": "Recibe una aclaración en pantalla",
     "escuchar": "Escucha la aclaración",
-    "pedir_aclaracion": "Pide una aclaración",
+    "preguntar": "Escribe una pregunta",
+    "pedir_aclaracion":"Pide una aclaración",
     "no_entendi": "Pulsa «No entendí»",
     "no_entendi_repetido": "Pulsa «No entendí» otra vez (ignorado)",
     "revisar_luego": "Marca la aclaración para revisarla luego",
@@ -226,7 +227,7 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
     frase_de = {f.get("clarification_id"): f for f in frases if f.get("clarification_id")}
     # Aclaraciones pedidas con el boton del alumno: su latencia empieza al pulsarlo.
     pedidas = {r.get("clarification_id"): r for r in alumno
-               if r.get("action") == "pedir_aclaracion" and r.get("clarification_id")}
+               if r.get("action") in ("pedir_aclaracion", "preguntar") and r.get("clarification_id")}
 
     etiquetas: dict[str, str] = {}
     for r in alumno:
@@ -261,17 +262,21 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
         entregada = entregas.get(cid)
         estado = getattr(c.status, "value", str(c.status))
         modelo_ms = (foto or {}).get("latency_ms") or getattr(c, "latency_ms", None)
-        pedida_alumno = cid in pedidas or getattr(c, "classifier_backend", "") == "alumno"
+        pregunta = getattr(c, "student_question", "") or ""
+        pedida_alumno = (cid in pedidas or getattr(c, "classifier_backend", "") == "alumno"
+                         or bool(pregunta))
         if pedida_alumno and not fin_frase:
             fin_frase = (pedidas.get(cid) or {}).get("at") or pedida  # desde la pulsacion
         fila = {
             "clarification_id": cid,
-            "origin": "alumno" if pedida_alumno else "profesor",
+            "origin": "pregunta" if pregunta else "alumno" if pedida_alumno else "profesor",
+            "student_question": pregunta,
             "mode": _modo(c, foto),
             "status": estado,
             "slide_number": c.slide.number if getattr(c, "slide", None) else None,
             "trigger_fragment": c.trigger_fragment,
-            "expression": ("petición del alumno" if pedida_alumno else
+            "expression": ("pregunta del alumno" if pregunta else
+                           "petición del alumno" if pedida_alumno else
                            c.trigger_expression.surface if c.trigger_expression else ""),
             "text": c.text or "",
             "error": c.error or "",
@@ -361,6 +366,7 @@ def build_summary(*, session, records: list[dict], clarifications: list, snapsho
             "alumnos": len(etiquetas),
             "no_entendi": por_accion.get("no_entendi", 0),
             "peticiones_alumno": sum(1 for f in filas if f["origin"] == "alumno"),
+            "preguntas_alumno": sum(1 for f in filas if f["origin"] == "pregunta"),
             "escuchas": por_accion.get("escuchar", 0),
             "inserciones": (por_accion.get("insertar_aclaracion", 0)
                             + por_accion.get("insertar_aclaracion_anterior", 0)),

@@ -97,6 +97,7 @@ accessibility:
     rate_insufficient: Alt+Shift+I
     rate_wrong: Alt+Shift+E
     toggle_history: Alt+Shift+H
+    ask_question: Alt+Shift+Q
   live_region_politeness: polite
   clarification_politeness: assertive
 server:

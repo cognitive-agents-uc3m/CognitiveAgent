@@ -89,11 +89,15 @@ class ClarificationModeStore:
         return anterior
 class ModeRoutingClarificationGenerator:
     name='mode-routing'
-    def __init__(self, slides, photo, mode_of=None):
+    def __init__(self, slides, photo, mode_of=None, question=None):
         self.slides=slides
         self.photo=photo
         self.mode_of=mode_of
+        self.question=question
     def generate(self, context):
+        # Pregunta escrita por el alumno: generador propio (imagen + pregunta).
+        if self.question is not None and getattr(context,'student_question',''):
+            return self.question.generate(context)
         # Modo Pizarra elegido por el profesor: siempre desde la foto de la camara.
         if self.mode_of is not None and self.mode_of(context.session_id.value)=='pizarra':
             return self.photo.generate(context)

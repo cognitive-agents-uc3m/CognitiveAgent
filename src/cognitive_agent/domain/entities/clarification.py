@@ -43,6 +43,12 @@ class Clarification:
     listened: bool = False
     inserted_into_notes: bool = False
     tags: tuple[str, ...] = field(default_factory=tuple)
+    # Pregunta escrita por el alumno ("detallame el automata de la izquierda"). Vacia en
+    # las aclaraciones normales. Estas respuestas no se muestran al profesor.
+    student_question: str = ""
+    @property
+    def is_student_question(self) -> bool:
+        return bool(self.student_question)
     def succeed(
         self,
         text: str,
@@ -128,6 +134,7 @@ class Clarification:
         prompt_ref: PromptRef | None = None,
         model: str = "",
         clarification_id: ClarificationId | None = None,
+        student_question: str = "",
     ) -> "Clarification":
         return Clarification(
             clarification_id=clarification_id or ClarificationId.new(),
@@ -145,4 +152,5 @@ class Clarification:
             requested_at=at,
             prompt_ref=prompt_ref,
             model=model,
+            student_question=student_question,
         )

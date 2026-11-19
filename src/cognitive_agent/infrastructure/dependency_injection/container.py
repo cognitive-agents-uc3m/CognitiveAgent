@@ -377,6 +377,14 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
         photo=PhotoClarificationGenerator(snapshots,photo_model,max_words=settings.clarification.max_words),
         mode_of=clarification_mode.get,
     )
+    from ...adapters.outbound.student_question import StudentQuestionGenerator
+    # Preguntas escritas por el alumno. La imagen de la diapositiva y el historial se
+    # conectan al final, cuando ya existen el lector de PDF y el repositorio.
+    student_questions = StudentQuestionGenerator(
+        vision=photo_model, snapshots=snapshots, mode_of=clarification_mode.get,
+        evidence=evidence, max_words=settings.clarification.max_words,
+    )
+    generator.question = student_questions
     notes_processor = (
         PassthroughNotesProcessor()
         if notes_provider == "fake"
@@ -625,6 +633,9 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
         )
     container.snapshots=snapshots
     container.clarification_mode = clarification_mode
+    container.student_questions = student_questions
+    student_questions.slide_image = lambda context: _imagen_diapositiva(container, context)
+    student_questions.history_of = lambda context: _preguntas_anteriores(container, context)
     container.evidence = evidence
     from ...adapters.outbound.feedback import ClarificationFeedbackStore
     container.feedback = ClarificationFeedbackStore(
@@ -638,3 +649,28 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
         ignore_repeat_seconds=float("inf"),
     )
     return container
+
+
+def _imagen_diapositiva(container, context) -> bytes | None:
+    """PNG de la diapositiva de la aclaracion, para responder preguntas del alumno."""
+    from pathlib import Path
+    documents = getattr(container, "documents", None)
+    session = container.sessions.get(context.session_id)
+    deck = session.deck if session else None
+    if documents is None or deck is None or not deck.source_name:
+        return None
+    if deck.deck_id.value.startswith("pizarra-") or context.slide.deck_id != deck.deck_id:
+        return None
+    return Path(documents.render_slide(deck.source_name, context.slide.index)).read_bytes()
+
+
+def _preguntas_anteriores(container, context) -> list[tuple[str, str]]:
+    """Preguntas ya respondidas del alumno en esta clase, de la mas antigua a la mas
+    reciente, para que pueda encadenar ("¿y el estado q2?")."""
+    anteriores = [
+        c for c in container.clarifications.list_for_session(context.session_id, limit=1000)
+        if c.is_student_question and c.is_available
+        and c.clarification_id.value != context.clarification_id
+    ]
+    anteriores.sort(key=lambda c: c.requested_at.timestamp() if c.requested_at else 0.0)
+    return [(c.student_question, c.text) for c in anteriores]

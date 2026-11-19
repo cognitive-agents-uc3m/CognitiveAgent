@@ -73,6 +73,7 @@ function renderSummary(d) {
     [`${c.aclaraciones_diapositiva} / ${c.aclaraciones_pizarra}`, 'Desde diapositiva / pizarra'],
     [c.entregadas_alumno, 'Recibidas por el alumno'], [c.alumnos, 'Alumnos conectados'],
     [c.peticiones_alumno, 'Pedidas por el alumno'],
+    [c.preguntas_alumno ?? 0, 'Preguntas escritas por el alumno'],
     ...(() => {
       const ok = c.valoraciones_correctas ?? 0, poco = c.valoraciones_insuficientes ?? 0, mal = c.valoraciones_erroneas ?? 0;
       const total = ok + poco + mal;
@@ -105,6 +106,7 @@ function renderClarifications(d) {
       el('strong', { text: `#${i + 1}` }), el('span', { text: hora(f.requested_at) }),
       el('span', { class: `tag ${f.mode === 'pizarra' ? 'pizarra' : ''}`, text: where }),
       f.origin === 'alumno' ? el('span', { class: 'tag', text: 'Pedida por el alumno' }) : null,
+      f.origin === 'pregunta' ? el('span', { class: 'tag', text: 'Pregunta del alumno' }) : null,
       el('span', { class: `tag ${ok ? 'ok' : 'fail'}`, text: ok ? 'lista' : f.status }),
       el('span', { text: `total ${seg(f.total_ms)} s${f.total_hasta === 'servidor' ? ' (sin alumno)' : ''}` }),
       f.no_entendi ? el('span', { class: 'tag fail', text: `«No entendí» ×${f.no_entendi}` }) : null,
@@ -125,7 +127,9 @@ function renderClarifications(d) {
     add('Entrega al alumno', f.entrega_alumno_ms != null ? `${seg(f.entrega_alumno_ms)} s` : 'no la recibió ningún alumno');
     add('Escuchada', f.listened ? 'sí' : 'no');
     const body = el('div', {},
-      el('p', { text: f.origin === 'alumno' ? 'Lo último que dijo el profesor:' : 'Profesor:' }), el('div', { class: 'quote', text: f.trigger_fragment || '' }),
+      f.origin === 'pregunta' ? el('p', { text: 'Pregunta del alumno (no se muestra al profesor):' }) : null,
+      f.origin === 'pregunta' ? el('div', { class: 'quote', text: f.student_question || '' }) : null,
+      el('p', { text: f.origin !== 'profesor' ? 'Lo último que dijo el profesor:' : 'Profesor:' }), el('div', { class: 'quote', text: f.trigger_fragment || '' }),
       el('p', { text: ok ? 'Aclaración:' : 'Error:' }), el('div', { class: 'quote', text: ok ? f.text : (f.error || f.status) }), kv);
     if (f.photo) body.append(el('div', { class: 'photos' }, ...f.photo.images.map(name => {
       const href = `/api/pizarra/review/${f.photo.id}/${name}`;
@@ -141,7 +145,7 @@ function renderClarifications(d) {
 
 function renderStudent(d) {
   const counts = d.student_action_counts;
-  const labels = { conectado: 'Conexiones', aclaracion_recibida: 'Aclaraciones recibidas', pedir_aclaracion: 'Aclaraciones pedidas', escuchar: 'Escuchas', no_entendi: '«No entendí»', revisar_luego: 'Para revisar luego', valoracion_correcta: 'Valoradas como correctas', valoracion_insuficiente: 'Valoradas como insuficientes', valoracion_erronea: 'Valoradas como erróneas', insertar_aclaracion: 'Insertadas en apuntes', insertar_aclaracion_anterior: 'Anteriores insertadas en apuntes',ir_a_notas: 'Ir a notas', descargar_notas: 'Descargas de apuntes', descargar_notas_formateadas: 'Descargas formateadas' };
+  const labels = { conectado: 'Conexiones', aclaracion_recibida: 'Aclaraciones recibidas', pedir_aclaracion: 'Aclaraciones pedidas', preguntar: 'Preguntas escritas',escuchar: 'Escuchas', no_entendi: '«No entendí»', revisar_luego: 'Para revisar luego', valoracion_correcta: 'Valoradas como correctas', valoracion_insuficiente: 'Valoradas como insuficientes', valoracion_erronea: 'Valoradas como erróneas', insertar_aclaracion: 'Insertadas en apuntes', insertar_aclaracion_anterior: 'Anteriores insertadas en apuntes',ir_a_notas: 'Ir a notas', descargar_notas: 'Descargas de apuntes', descargar_notas_formateadas: 'Descargas formateadas' };
   $('student-counts').replaceChildren(...Object.entries(labels).filter(([k]) => counts[k]).map(([k, l]) =>
     el('div', { class: 'card' }, el('b', { text: String(counts[k]) }), el('span', { text: l }))));
   const index = Object.fromEntries(d.clarifications.map((f, i) => [f.clarification_id, `#${i + 1}`]));

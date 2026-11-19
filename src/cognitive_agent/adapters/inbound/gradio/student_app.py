@@ -223,6 +223,9 @@ textarea[readonly] { user-select: text !important; }
 .feedback-status { margin: 4px 0 0; font-size: 0.9rem; color: #334155; }
 .feedback-status:empty { display: none; }
 .student-request-row { gap: 8px; }
+.student-question-row { gap: 8px; align-items: flex-end !important; margin-top: 8px; }
+#pregunta-alumno textarea, #pregunta-alumno input { font-size: 1rem !important; }
+#preguntar-btn { min-height: 46px; }
 #escuchar-btn button {
   min-height: 46px !important;
   border-radius: 8px !important;
@@ -572,6 +575,7 @@ STUDENT_JS = """() => {
   const sanearFormularios = () => {
     asociarEtiqueta('respuesta-llm', 'Aclaración');
     asociarEtiqueta('notas-alumno', 'Notas');
+    asociarEtiqueta('pregunta-alumno', 'Pregunta sobre la clase');
     document.querySelectorAll('label').forEach((label) => {
       const destino = label.getAttribute('for');
       const envuelveControl = label.querySelector('input, textarea, select');
@@ -821,12 +825,18 @@ STUDENT_JS = """() => {
         report_clarification: 'F4', request_clarification: 'Alt+Shift+P',
         mark_for_review: 'Alt+Shift+R', rate_correct: 'Alt+Shift+C',
         rate_insufficient: 'Alt+Shift+I', rate_wrong: 'Alt+Shift+E',
-        toggle_history: 'Alt+Shift+H'
+        toggle_history: 'Alt+Shift+H', ask_question: 'Alt+Shift+Q'
       };
       window.addEventListener('keydown', (ev) => {
         if (ev.repeat) return;
         for (const [accion, combo] of Object.entries(atajos)) {
           if (!combo || !coincide(ev, combo)) continue;
+          if (accion === 'ask_question') {
+            // No es un botón: lleva el foco al campo de la pregunta.
+            const f = campo('pregunta-alumno');
+            if (f) { ev.preventDefault(); ev.stopPropagation(); f.focus(); f.select(); }
+            return;
+          }
           const raiz = document.getElementById(BOTON[accion]);
           const btn = raiz && (raiz.querySelector('button') || raiz);
           if (btn) { ev.preventDefault(); ev.stopPropagation(); btn.click(); }
@@ -1044,7 +1054,7 @@ class StudentUiAdapter:
         for c in listas:
             salida.append({
                 "id": c.clarification_id.value,
-                "donde": c.place_label,
+                "donde": _lugar_para_alumno(c),
                 "hora": c.requested_at.astimezone().strftime("%H:%M") if c.requested_at else "",
                 "texto": c.text,
                 "en_apuntes": notas.has_clarification(c.clarification_id),
@@ -1104,11 +1114,22 @@ class StudentUiAdapter:
             mensaje = ("Aclaración insertada en tus apuntes de la diapositiva "
                        f"{aclaracion.slide.number}.")
         return mensaje, self.notes_text()
+    def _es_pregunta(self, clarification_id: str) -> bool:
+        """La aclaracion es la respuesta a una pregunta escrita del alumno (privada)."""
+        try:
+            aclaracion = self._container.clarifications.get(ClarificationId(clarification_id))
+        except Exception:
+            return False
+        return getattr(aclaracion, "is_student_question", False) is True
     def report_clarification(self, reporter: str) -> str:
         vista = self._container.get_latest_clarification.execute(self._session_id)
         tienda = getattr(self._container, "feedback", None)
         if tienda is None or not vista or not vista.is_available:
             return "No hay ninguna aclaración sobre la que avisar."
+        if self._es_pregunta(vista.clarification_id):
+            # Respuesta a su propia pregunta: queda en las evidencias, sin avisar al profesor.
+            self.log_action(reporter, "no_entendi", clarification_id=vista.clarification_id)
+            return "Anotado: no te ha quedado clara la respuesta. Puedes volver a preguntar."
         nuevo = tienda.record(
             session_id=self._session_id.value,
             clarification_id=vista.clarification_id,
@@ -1158,21 +1179,30 @@ class StudentUiAdapter:
         tienda = getattr(self._container, "review_marks", None)
         if tienda is None or not vista or not vista.is_available:
             return "No hay ninguna aclaración que marcar.", None
-        nuevo = tienda.record(
-            session_id=self._session_id.value,
-            clarification_id=vista.clarification_id,
-            clarification_text=vista.text,
-            slide_number=vista.slide_number,
-            reporter=reporter or "anonimo",
-        )
-        if not nuevo:
-            return "Ya la habías marcado para revisar.", None
-        self.log_action(reporter, "revisar_luego", clarification_id=vista.clarification_id)
         aclaracion = self._container.clarifications.get(ClarificationId(vista.clarification_id))
+        pregunta = getattr(aclaracion, "is_student_question", False) is True
+        if pregunta:
+            # Respuesta a su pregunta: va a sus apuntes, pero no al resumen del profesor.
+            notas_actuales = self._container.notes.get_or_create(self._session_id)
+            if notas_actuales.has_review(aclaracion.clarification_id):
+                return "Ya la habías marcado para revisar.", None
+        else:
+            nuevo = tienda.record(
+                session_id=self._session_id.value,
+                clarification_id=vista.clarification_id,
+                clarification_text=vista.text,
+                slide_number=vista.slide_number,
+                reporter=reporter or "anonimo",
+            )
+            if not nuevo:
+                return "Ya la habías marcado para revisar.", None
+        self.log_action(reporter, "revisar_luego", clarification_id=vista.clarification_id)
         if aclaracion is None:
             return "Marcada para revisar.", None
         texto = vista.text
-        if aclaracion.trigger_fragment:
+        if pregunta:
+            texto = f"{texto.rstrip('.')}. Tu pregunta: «{aclaracion.student_question}»"
+        elif aclaracion.trigger_fragment:
             texto = f"{texto.rstrip('.')}. Lo que dijo el profesor: «{aclaracion.trigger_fragment}»"
         with self._container.notes.transaction(self._session_id) as notas:
             notas.insert_review(
@@ -1212,6 +1242,41 @@ class StudentUiAdapter:
         self.log_action(reporter, "pedir_aclaracion", clarification_id=cid, at=pulsado)
         logger.info("Alumno pide una aclaracion (%s).", cid)
         return "Aclaración pedida. Llegará en unos segundos."
+    PREGUNTA_MAX = 300
+    def ask_question(self, reporter: str, question: str) -> tuple[str, bool]:
+        """Pregunta escrita ("detallame el automata de la izquierda"). La atiende el proceso
+        del profesor, como "Pedir aclaracion", pero el profesor no la ve. Devuelve el aviso
+        y si se ha enviado (para vaciar el campo)."""
+        import httpx
+        pregunta = " ".join((question or "").split())
+        if not pregunta:
+            return "Escribe tu pregunta antes de enviarla.", False
+        if len(pregunta) > self.PREGUNTA_MAX:
+            return (f"La pregunta es demasiado larga: como mucho {self.PREGUNTA_MAX} caracteres.",
+                    False)
+        base = os.environ.get("COGNITIVE_AGENT_TEACHER_BASE_URL", "http://127.0.0.1:7870").rstrip("/")
+        ruta = f"{base}/api/student/sessions/{self._session_id.value}/clarification/question"
+        pulsado = time.time()
+        try:
+            respuesta = httpx.post(ruta, json={"question": pregunta}, timeout=10.0, trust_env=False)
+        except httpx.HTTPError:
+            logger.exception("No se pudo enviar la pregunta al proceso del profesor en %s", base)
+            return "No se pudo contactar con el sistema. Inténtalo de nuevo.", False
+        if respuesta.status_code != 200:
+            try:
+                detalle = respuesta.json().get("detail", "")
+            except ValueError:
+                detalle = ""
+            return f"No se pudo enviar la pregunta. {detalle if isinstance(detalle, str) else ''}".strip(), False
+        datos = respuesta.json()
+        if not datos.get("accepted"):
+            if datos.get("reason") == "pregunta repetida":
+                return "Espera unos segundos antes de hacer otra pregunta.", False
+            return "Ahora mismo no se puede preguntar: no hay ninguna clase en marcha.", False
+        cid = datos["clarification_id"]
+        self._peticiones[reporter or "anonimo"] = cid
+        self.log_action(reporter, "preguntar", clarification_id=cid, detail=pregunta, at=pulsado)
+        return "Pregunta enviada. La respuesta llegará en unos segundos.", True
     def request_status(self, reporter: str) -> str | None:
         """Mensaje cuando termina la aclaracion pedida; None si no hay nada que decir."""
         cid = self._peticiones.get(reporter or "anonimo")
@@ -1223,6 +1288,11 @@ class StudentUiAdapter:
         del self._peticiones[reporter or "anonimo"]
         if aclaracion.status.value == "ready":
             return ""  # la aclaracion aparece sola, con su aviso sonoro
+        if aclaracion.is_student_question:
+            if "foto" in (aclaracion.error or "").lower():
+                return ("No se pudo responder a tu pregunta: la cámara del profesor no está "
+                        "activa.")
+            return "No se pudo responder a tu pregunta. Inténtalo de nuevo."
         if "foto" in (aclaracion.error or "").lower():
             return ("No se pudo generar la aclaración que pediste: la cámara del profesor "
                     "no está activa.")
@@ -1259,6 +1329,14 @@ class StudentUiAdapter:
         prefix = '/alumno' if os.environ.get('COGNITIVE_AGENT_REMOTE_CAPTURE') == '1' else ''
         url = prefix + "/gradio_api/file=" + urllib.parse.quote(str(destino).replace("\\", "/"))
         return f"{time.time_ns()}|{url}", aviso
+def _lugar_para_alumno(aclaracion) -> str:
+    """Cabecera en «Aclaraciones anteriores»: la pregunta del alumno o el lugar."""
+    if getattr(aclaracion, "is_student_question", False) is True:
+        pregunta = aclaracion.student_question
+        if len(pregunta) > 60:
+            pregunta = pregunta[:57].rstrip() + "…"
+        return f"Respuesta a «{pregunta}»"
+    return aclaracion.place_label
 def _bridge_value(valor: str = "") -> str:
     return f'<span data-value="{html_lib.escape(valor or "", quote=True)}"></span>'
 def build_student_app(
@@ -1414,6 +1492,26 @@ def build_student_app(
                     value='<p class="feedback-status" role="status" aria-live="polite"></p>',
                     elem_id="no-entendi-estado",
                 )
+                # Pregunta escrita al modelo ("detállame el autómata de la izquierda").
+                # La respuesta llega como una aclaración más. El profesor no la ve.
+                with gr.Row(elem_classes=["student-question-row"]):
+                    campo_pregunta = gr.Textbox(
+                        label="Pregunta sobre la clase",
+                        placeholder="Por ejemplo: detállame el autómata de la izquierda",
+                        lines=1,
+                        max_lines=3,
+                        max_length=StudentUiAdapter.PREGUNTA_MAX,
+                        elem_id="pregunta-alumno",
+                        elem_classes=["sr-focus"],
+                        scale=4,
+                    )
+                    btn_preguntar = gr.Button(
+                        "Preguntar",
+                        variant="secondary",
+                        elem_id="preguntar-btn",
+                        elem_classes=["sr-focus"],
+                        scale=1,
+                    )
                 # La lista la construye STUDENT_JS a partir de "historial-datos"; este
                 # bloque no se actualiza nunca desde Python para no mover el foco.
                 gr.HTML(
@@ -1570,6 +1668,9 @@ def build_student_app(
             return _estado(mensaje), (gr.update(value=notas) if notas is not None else gr.update())
         def on_pedir(request=None):
             return _estado(ui.request_clarification(_quien(request)))
+        def on_preguntar(texto: str, request=None):
+            mensaje, enviada = ui.ask_question(_quien(request), texto)
+            return _estado(mensaje), (gr.update(value="") if enviada else gr.update())
         def on_insertar_anterior(cid: str, request=None):
             mensaje, notas = ui.insert_previous_clarification(_quien(request), cid)
             return (_estado(mensaje),
@@ -1624,6 +1725,10 @@ def build_student_app(
         btn_insuficiente.click(on_insuficiente, outputs=[estado_no_entendi])
         btn_erronea.click(on_erronea, outputs=[estado_no_entendi])
         btn_insert_aclaracion.click(on_insertar, outputs=[output_notas_alumno])
+        btn_preguntar.click(on_preguntar, inputs=[campo_pregunta],
+                            outputs=[estado_no_entendi, campo_pregunta])
+        campo_pregunta.submit(on_preguntar, inputs=[campo_pregunta],
+                              outputs=[estado_no_entendi, campo_pregunta])
         btn_historial_insertar.click(
             on_insertar_anterior, inputs=[historial_cid],
             outputs=[estado_no_entendi, output_notas_alumno, historial_datos],
@@ -1638,7 +1743,7 @@ def build_student_app(
         # Gradio inyecta la peticion segun la anotacion; con "from __future__ import
         # annotations" seria una cadena que no sabe resolver dentro de esta funcion.
         for manejador in (on_tick, on_escuchar, on_no_entendi, on_pedir, on_revisar, on_correcta, on_insuficiente, on_erronea,
-                           on_insertar, on_insertar_anterior, on_ir,
+                           on_insertar, on_insertar_anterior, on_preguntar, on_ir,
                            on_descargar_bruto, on_descargar_procesado, on_load):
             manejador.__annotations__ = {"request": gr.Request}
         demo.load(

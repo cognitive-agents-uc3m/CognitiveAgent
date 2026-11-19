@@ -1,5 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 from ....application.dto import (
     ExportNotesCommand,
     InsertClarificationCommand,
@@ -43,6 +44,15 @@ def request_clarification(session_id: str, container: Container = Depends(get_co
     """Boton "Pedir aclaracion" del alumno. Vive en el proceso del profesor porque el
     modo pizarra necesita pedir la foto a la pagina /profesor."""
     result = container.process_fragment.request_by_student(session_id_of(session_id))
+    return fragment_payload(result)
+class StudentQuestionBody(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+@router.post("/sessions/{session_id}/clarification/question")
+def ask_question(session_id: str, body: StudentQuestionBody,
+                 container: Container = Depends(get_container)):
+    """Pregunta escrita del alumno. Como "Pedir aclaracion", vive en el proceso del
+    profesor (el modo pizarra necesita la foto de /profesor), pero no se le muestra."""
+    result = container.process_fragment.ask_by_student(session_id_of(session_id), body.question)
     return fragment_payload(result)
 @router.post("/sessions/{session_id}/clarification/listen")
 def listen_clarification(

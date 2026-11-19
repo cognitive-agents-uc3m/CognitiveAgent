@@ -59,11 +59,15 @@ class ClarificationInsertionPolicy:
         # Modo Pizarra con PDF: es de la pizarra, pero se explico durante una diapositiva.
         pizarra_con_pdf = clarification.whiteboard_during_slides
         en_su_seccion = in_its_section and not pizarra
+        texto = clarification.text
+        if clarification.is_student_question:
+            # Respuesta a una pregunta escrita: en los apuntes va con su pregunta.
+            texto = f"Tu pregunta: «{clarification.student_question}». {texto}"
         if en_su_seccion:
             entry = notes.insert_clarification_in_section(
                 clarification_id=clarification.clarification_id,
                 slide=clarification.slide,
-                text=clarification.text,
+                text=texto,
                 at=at,
                 generated_at=clarification.requested_at,
                 whiteboard=pizarra_con_pdf,
@@ -72,7 +76,7 @@ class ClarificationInsertionPolicy:
             entry = notes.insert_clarification(
                 clarification_id=clarification.clarification_id,
                 slide=clarification.slide,
-                text=clarification.text,
+                text=texto,
                 at=at,
                 whiteboard=pizarra_con_pdf,
             )

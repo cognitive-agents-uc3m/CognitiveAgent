@@ -13,6 +13,7 @@ class ShortcutAction(str, Enum):
     RATE_INSUFFICIENT = "rate_insufficient"
     RATE_WRONG = "rate_wrong"
     TOGGLE_HISTORY = "toggle_history"
+    ASK_QUESTION = "ask_question"
     @property
     def description(self) -> str:
         return {
@@ -27,6 +28,7 @@ class ShortcutAction(str, Enum):
             ShortcutAction.RATE_INSUFFICIENT: "Valorar la ultima aclaracion como insuficiente",
             ShortcutAction.RATE_WRONG: "Valorar la ultima aclaracion como erronea",
             ShortcutAction.TOGGLE_HISTORY: "Abrir o cerrar las aclaraciones anteriores",
+            ShortcutAction.ASK_QUESTION: "Escribir una pregunta sobre la diapositiva o la pizarra",
         }[self]
 @dataclass(frozen=True, slots=True)
 class ShortcutConflict:
@@ -110,6 +112,7 @@ RECOMMENDED = {
     ShortcutAction.RATE_INSUFFICIENT: "Alt+Shift+I",
     ShortcutAction.RATE_WRONG: "Alt+Shift+E",
     ShortcutAction.TOGGLE_HISTORY: "Alt+Shift+H",
+    ShortcutAction.ASK_QUESTION: "Alt+Shift+Q",
 }
 @dataclass(frozen=True, slots=True)
 class ShortcutBinding:

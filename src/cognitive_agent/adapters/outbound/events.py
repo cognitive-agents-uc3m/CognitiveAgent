@@ -14,6 +14,7 @@ class InProcessEventBus:
         self._history: dict[str, deque[DomainEvent]] = {}
         self._history_totals: dict[str, int] = {}
         self._history_size = history_size
+        self._private: set[str] = set()
         self._conversation_db = None
         if conversation_dir is not None:
             import sqlite3
@@ -24,14 +25,27 @@ class InProcessEventBus:
             with sqlite3.connect(self._conversation_db) as db:
                 db.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, session TEXT NOT NULL, payload TEXT NOT NULL)')
                 db.execute('CREATE INDEX IF NOT EXISTS messages_session ON messages(session,id)')
+    # Aclaraciones privadas del alumno (sus preguntas escritas): sus eventos siguen llegando
+    # a los suscriptores (evidencias de /revision), pero no al historial que lee la pagina
+    # del profesor ni a la conversacion profesor-IA guardada.
+    def mark_private(self, clarification_id: str) -> None:
+        with self._lock:
+            self._private.add(str(clarification_id))
+    def is_private(self, event: DomainEvent) -> bool:
+        cid = getattr(event, "clarification_id", None)
+        if cid is None:
+            return False
+        return str(getattr(cid, "value", cid)) in self._private
     def publish(self, event: DomainEvent) -> None:
+        privado = self.is_private(event)
         with self._lock:
             handlers = list(self._handlers)
             key = event.session_id.value
-            bucket = self._history.setdefault(key, deque(maxlen=self._history_size))
-            bucket.append(event)
-            self._history_totals[key] = self._history_totals.get(key, 0) + 1
-            if self._conversation_db and event.name in CONVERSATION_EVENTS:
+            if not privado:
+                bucket = self._history.setdefault(key, deque(maxlen=self._history_size))
+                bucket.append(event)
+                self._history_totals[key] = self._history_totals.get(key, 0) + 1
+            if self._conversation_db and event.name in CONVERSATION_EVENTS and not privado:
                 import json
                 import sqlite3
                 with sqlite3.connect(self._conversation_db) as db:
@@ -86,7 +100,8 @@ class InProcessEventBus:
             with sqlite3.connect(self._conversation_db) as db:
                 return [json.loads(row[0]) for row in db.execute(
                     'SELECT payload FROM messages WHERE session=? ORDER BY id',(session_id.value,))]
-        return [event_to_dict(e) for e in self.history(session_id) if e.name in CONVERSATION_EVENTS]
+        return [event_to_dict(e) for e in self.history(session_id)
+                if e.name in CONVERSATION_EVENTS and not self.is_private(e)]
 CONVERSATION_EVENTS = {'TranscriptFragmentReceived','ClarificationReady',
                        'DeicticExpressionDismissed','ClarificationFailed'}
 class RecordingEventBus(InProcessEventBus):

@@ -24,6 +24,8 @@ class ClarificationContext:
     pointed_element: str = ""
     max_words: int = 30
     clarification_id: str = ""
+    # Pregunta escrita por el alumno; vacia en las aclaraciones normales.
+    student_question: str = ""
     @property
     def slide_number(self) -> int:
         return self.slide.number
@@ -113,4 +115,5 @@ class ClarificationContextBuilder:
             pointed_element=clarification.pointed_element,
             max_words=self._max_words,
             clarification_id=clarification.clarification_id.value,
+            student_question=getattr(clarification, "student_question", "") or "",
         )

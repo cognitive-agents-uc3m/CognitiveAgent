@@ -46,6 +46,8 @@ STUDENT_REQUEST_EXPRESSION = (
     "profesor y, si hay un punto señalado, empieza por ese elemento"
 )
 STUDENT_REQUEST_DETECTOR = "alumno"
+STUDENT_QUESTION_DETECTOR = "pregunta"
+STUDENT_QUESTION_MAX_CHARS = 300
 class ClarificationDebouncer:
     def __init__(self, *, min_interval_seconds: float) -> None:
         self._min_interval = max(0.0, min_interval_seconds)
@@ -108,6 +110,7 @@ class ProcessTranscriptFragment:
     _recent_audio: dict = field(default_factory=dict,init=False,repr=False)
     _audio_lock: object = field(default_factory=threading.Lock,init=False,repr=False)
     _student_requests: dict = field(default_factory=dict,init=False,repr=False)
+    _student_questions: dict = field(default_factory=dict,init=False,repr=False)
     def _duplicate_audio(self, command, text):
         if command.audio is None or normalize_text(command.text):return False
         normalized=' '.join(re.findall(r'\w+',text.casefold()))
@@ -362,6 +365,70 @@ class ProcessTranscriptFragment:
             self.scheduler.submit(self.generate_callback.execute, clarification.clarification_id)
         return ProcessFragmentResult(
             accepted=True, text=frase, detected=True, expression="petición del alumno",
+            clarification_id=clarification.clarification_id.value,
+            slide_number=slide.number,
+        )
+    def ask_by_student(
+        self, session_id: SessionId, question: str, *, min_interval_seconds: float = 3.0
+    ) -> ProcessFragmentResult:
+        """Pregunta escrita por el alumno ("detallame el automata de la izquierda"). Se
+        responde con la imagen de la diapositiva o de la pizarra, segun el modo. No se
+        muestra al profesor: ni en su chat, ni en /alertas, ni en su conversacion."""
+        pregunta = " ".join((question or "").split())[:STUDENT_QUESTION_MAX_CHARS]
+        if not pregunta:
+            return ProcessFragmentResult(accepted=False, reason="pregunta vacia")
+        now = self.clock.now()
+        with self._audio_lock:
+            previa = self._student_questions.get(session_id.value)
+            ahora_mono = self.clock.monotonic()
+            if previa is not None and ahora_mono - previa < min_interval_seconds:
+                return ProcessFragmentResult(accepted=False, reason="pregunta repetida")
+            self._student_questions[session_id.value] = ahora_mono
+        with self.sessions.transaction(session_id) as session:
+            if not session.is_active:
+                raise SessionAlreadyEnded("La clase ha terminado.")
+            slide = session.current_slide
+            if slide is None:
+                return ProcessFragmentResult(
+                    accepted=False, reason="no hay diapositiva ni pizarra activa")
+            ultima = session.context.latest
+            frase = ultima.normalized if ultima else ""
+            recent_context = session.context.preceding_text(
+                slide=slide,
+                now=now,
+                max_age_seconds=self.settings.session.context_max_age_seconds,
+                max_fragments=self.settings.session.context_max_previous_fragments,
+                max_chars=self.settings.session.context_max_chars,
+            )
+            puntero = session.fresh_pointer(now=now)
+            subject = session.subject
+            document_path = session.deck.source_name if session.deck else ""
+        clarification = Clarification.requested(
+            session_id=session_id,
+            slide=slide,
+            trigger_fragment=frase,
+            description_used="",
+            recent_context=recent_context,
+            pointed_element=self._resolve_pointer(puntero, document_path),
+            classifier_backend=STUDENT_QUESTION_DETECTOR,
+            at=now,
+            prompt_ref=PromptRef("pregunta_alumno", "v1", subject),
+            student_question=pregunta,
+        )
+        self.clarifications.save(clarification)
+        # Antes de publicar: los eventos de esta aclaracion no llegan al profesor.
+        marcar_privada = getattr(self.events, "mark_private", None)
+        if callable(marcar_privada):
+            marcar_privada(clarification.clarification_id.value)
+        self.events.publish(ClarificationRequested(
+            occurred_at=now, session_id=session_id,
+            clarification_id=clarification.clarification_id, slide=slide,
+            pointed_element=clarification.pointed_element,
+        ))
+        if self.generate_callback is not None:
+            self.scheduler.submit(self.generate_callback.execute, clarification.clarification_id)
+        return ProcessFragmentResult(
+            accepted=True, text=pregunta, detected=True, expression="pregunta del alumno",
             clarification_id=clarification.clarification_id.value,
             slide_number=slide.number,
         )
