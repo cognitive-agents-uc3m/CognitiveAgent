@@ -3,55 +3,104 @@
 <title>Alertas · Pizarra</title>
 <meta name="theme-color" content="#0f172a">
 <!-- Solo las alertas para el profesor. Puede abrirse desde otro equipo por el tunel de
-     alertas, que no da acceso a ninguna otra pagina de la aplicacion. -->
+     alertas, que no da acceso a ninguna otra pagina de la aplicacion.
+     Pensada para leerse de un vistazo: un semaforo con el estado de la clase y debajo una
+     linea por alerta; el texto completo solo al tocarla. -->
 <style>
 :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#475569;--line:#e2e8f0;
-  --amber:#b45309;--amber-bg:#fef3c7;--red:#b91c1c;--red-bg:#fee2e2;--blue:#1d4ed8;--blue-bg:#dbeafe;--green:#047857;--green-bg:#d1fae5}
+  --amber:#b45309;--amber-bg:#fef3c7;--red:#b91c1c;--red-bg:#fee2e2;--blue:#1d4ed8;--blue-bg:#dbeafe;
+  --green:#047857;--green-bg:#d1fae5;--grey-bg:#e2e8f0}
 @media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e2e8f0;--muted:#94a3b8;--line:#22304a;
-  --amber:#fbbf24;--amber-bg:#3a2a0c;--red:#f87171;--red-bg:#3b1515;--blue:#93c5fd;--blue-bg:#16264a;--green:#6ee7b7;--green-bg:#0f2f25;color-scheme:dark}}
+  --amber:#fbbf24;--amber-bg:#3a2a0c;--red:#f87171;--red-bg:#3b1515;--blue:#93c5fd;--blue-bg:#16264a;
+  --green:#6ee7b7;--green-bg:#0f2f25;--grey-bg:#1e293b;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
-  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 40px max(12px,env(safe-area-inset-left))}
 main{max-width:720px;margin:0 auto;display:grid;gap:12px}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-h1{font-size:1.35rem;margin:0}
-#clase{color:var(--muted);font-size:.95rem;margin:2px 0 0}
-#estado{font-size:.85rem;color:var(--muted)}
-#estado.mal{color:var(--red)}
-button{font:inherit;font-size:.95rem;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:1.1rem;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{font:inherit;font-size:.9rem;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;flex:none}
 button[aria-pressed="true"]{background:var(--green-bg);border-color:var(--green);color:var(--green)}
-#repetidos{background:var(--red-bg);color:var(--red);border:2px solid var(--red);border-radius:12px;padding:12px 14px;font-weight:600}
-#repetidos p{margin:4px 0 0;font-weight:400;color:var(--ink)}
-ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--muted);border-radius:12px;padding:12px 14px}
-li.no_entendi{border-left-color:var(--amber)} li.peticion{border-left-color:var(--blue)}
-li.respuesta{border-left-color:var(--green)} li.fallo{border-left-color:var(--red)}
-li.nueva{animation:entra 1.2s ease-out}
+
+/* Semaforo: el estado de la clase en una sola linea, grande. */
+#semaforo{display:flex;align-items:center;gap:14px;border-radius:14px;padding:16px 18px;font-size:1.3rem;font-weight:800;
+  border:2px solid transparent;background:var(--grey-bg);color:var(--ink);width:100%;text-align:left}
+#semaforo:disabled{cursor:default;opacity:1}
+#semaforo:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.sem-textos{display:grid;gap:2px}
+#semaforo-pie{font-size:.8rem;font-weight:600;opacity:.8}
+#semaforo-pie[hidden]{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#semaforo .luz{width:26px;height:26px;border-radius:50%;flex:none;background:var(--muted)}
+#semaforo.verde{background:var(--green-bg);border-color:var(--green);color:var(--green)} #semaforo.verde .luz{background:var(--green)}
+#semaforo.ambar{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)} #semaforo.ambar .luz{background:var(--amber)}
+#semaforo.rojo{background:var(--red-bg);border-color:var(--red);color:var(--red)} #semaforo.rojo .luz{background:var(--red)}
+#semaforo.rojo .luz{animation:late 1.2s ease-in-out infinite}
+@keyframes late{50%{opacity:.35}}
+
+/* Una linea por alerta. */
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--muted);border-radius:12px}
+li.no_entendi{border-left-color:var(--amber)} li.peticion{border-left-color:var(--blue)} li.fallo{border-left-color:var(--red)}
+li.nueva{animation:entra 1.5s ease-out}
 @keyframes entra{from{background:var(--amber-bg)}to{background:var(--card)}}
-.cab{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.titulo{font-weight:700}
-.meta{color:var(--muted);font-size:.85rem;white-space:nowrap}
-.detalle{margin:6px 0 0;overflow-wrap:anywhere}
-.vacio{color:var(--muted);text-align:center;padding:30px 10px}
-@media (prefers-reduced-motion:reduce){li.nueva{animation:none}}
+summary{list-style:none;display:grid;grid-template-columns:2rem 1fr auto;align-items:center;gap:4px 10px;padding:10px 12px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+.ico{grid-row:span 2;font-size:1.4rem;font-weight:900;text-align:center}
+li.no_entendi .ico{color:var(--amber)} li.peticion .ico{color:var(--blue)} li.fallo .ico{color:var(--red)}
+.que{font-weight:800;min-width:0}
+.cuenta{font-weight:800;color:var(--amber);margin-left:4px}
+.donde{font-weight:800;justify-self:end;white-space:nowrap}
+.pista{color:var(--muted);font-size:.9rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cuando{color:var(--muted);font-size:.85rem;justify-self:end;white-space:nowrap}
+.estado{font-size:.85rem;font-weight:700;margin-left:6px}
+.estado.ok{color:var(--green)} .estado.mal{color:var(--red)} .estado.espera{color:var(--blue)}
+.detalle{margin:0;padding:0 12px 12px 54px;overflow-wrap:anywhere;color:var(--ink)}
+.detalle small{display:block;color:var(--muted);margin-bottom:4px}
+.antiguas>summary{display:block;padding:10px 12px;color:var(--muted);font-weight:700;background:none}
+.antiguas{border:none;background:none}
+.antiguas ol{opacity:.7}
+.vacio{color:var(--muted);text-align:center;padding:24px 10px}
+#conexion{font-size:.8rem;color:var(--muted);text-align:center}
+#conexion.mal{color:var(--red);font-weight:700}
+@media (prefers-reduced-motion:reduce){li.nueva,#semaforo.rojo .luz{animation:none}}
 </style>
 <main>
   <header>
-    <div><h1>Alertas de la clase</h1><p id="clase">Conectando…</p></div>
-    <button id="sonido" type="button" aria-pressed="false">Activar sonido</button>
+    <h1 id="clase">Alertas</h1>
+    <button id="sonido" type="button" aria-pressed="false">🔔 Activar sonido</button>
   </header>
-  <div id="estado" role="status">Comprobando conexión…</div>
-  <div id="repetidos" hidden role="alert"></div>
-  <ol id="lista" aria-live="polite" aria-label="Alertas, la más reciente primero"></ol>
+  <button id="semaforo" type="button" disabled><span class="luz" aria-hidden="true"></span><span class="sem-textos"><span id="semaforo-texto">Conectando…</span><span id="semaforo-pie" hidden>Toca para marcar como visto</span></span></button>
+  <span id="semaforo-anuncio" class="sr" role="status" aria-live="polite"></span>
+  <ol id="lista" aria-label="Alertas, la más reciente primero"></ol>
+  <details class="antiguas" id="antiguas" hidden><summary id="antiguas-titulo">Ver anteriores</summary><ol id="lista-antigua"></ol></details>
   <p class="vacio" id="vacio">Aún no hay alertas en esta clase.</p>
+  <p id="conexion">Comprobando conexión…</p>
 </main>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
-let ultima = 0, claveClase = '', primeraCarga = true, sonido = false, audio = null, bloqueoPantalla = null;
+const VISIBLES = 5;          // alertas destacadas; el resto, plegadas en «Ver anteriores»
+const AMBAR_SEG = 60;        // un «No entendí» suelto deja el semáforo en ámbar 1 minuto
+const FALLO_SEG = 60;        // un fallo lo deja en rojo 1 minuto
+const PREPARANDO_SEG = 120;  // una petición sin respuesta deja de contar a los 2 minutos
+let vistoHasta = null;       // al tocar el semáforo: verde hasta que llegue una alerta nueva
 const SUENAN = new Set(['no_entendi', 'peticion', 'fallo']);
+const TIPOS = {
+  no_entendi: { ico: '?', que: 'No entiende' },
+  peticion: { ico: '✋', que: 'Pide aclaración' },
+  fallo: { ico: '!', que: 'Falló' },
+};
+let alertas = [], repetido = null, ultima = 0, claveClase = '', primeraCarga = true;
+let sonido = false, audio = null, bloqueoPantalla = null, nuevas = new Set(), firma = '';
 
-function hora(ts) { return ts ? new Date(ts * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''; }
+const hora = (ts) => ts ? new Date(ts * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+function haceCuanto(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 45) return 'ahora';
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  return hora(ts);
+}
 function pitar() {
   if (!sonido || !audio) return;
   try {
@@ -63,52 +112,154 @@ function pitar() {
   } catch (_) {}
   try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
 }
-function pintar(a, nueva) {
-  const li = document.createElement('li');
-  li.className = a.type + (nueva ? ' nueva' : '');
-  const cab = document.createElement('div'); cab.className = 'cab';
-  const t = document.createElement('span'); t.className = 'titulo'; t.textContent = a.title;
-  const m = document.createElement('span'); m.className = 'meta';
-  m.textContent = [a.where, hora(a.at)].filter(Boolean).join(' · ');
-  cab.append(t, m); li.append(cab);
-  if (a.detail) { const d = document.createElement('p'); d.className = 'detalle'; d.textContent = a.detail; li.append(d); }
-  $('lista').prepend(li);
+
+// Agrupa las alertas en tarjetas: los «No entendí» de una misma aclaración van juntos
+// (×n) y la respuesta o el fallo de una petición del alumno marcan su tarjeta.
+function tarjetas() {
+  const porClave = new Map(), lista = [];
+  for (const a of alertas) {
+    const cid = a.clarification_id;
+    if (a.type === 'respuesta' || (a.type === 'fallo' && cid && porClave.has('p' + cid))) {
+      const p = porClave.get('p' + cid);
+      if (p) { p.estado = a.type === 'respuesta' ? 'enviada' : 'fallo'; p.final = a.at; if (a.type === 'fallo') p.hint = a.hint; continue; }
+      if (a.type === 'respuesta') continue;
+    }
+    const clave = a.type === 'no_entendi' && cid ? 'n' + cid : a.type === 'peticion' && cid ? 'p' + cid : a.id;
+    let t = porClave.get(clave);
+    if (!t) {
+      t = { clave, tipo: a.type, n: 0, at: a.at, primera: a.at, where: a.short_where || a.where || '',
+            hint: a.hint || '', detail: a.detail || '', title: a.title || '', estado: a.type === 'peticion' ? 'espera' : '' };
+      porClave.set(clave, t); lista.push(t);
+    }
+    t.n += 1; t.at = Math.max(t.at, a.at);
+    if (a.detail) t.detail = a.detail;
+  }
+  return lista.sort((x, y) => y.at - x.at);
 }
+
+function elementoTarjeta(t, abiertas) {
+  const tipo = TIPOS[t.tipo] || { ico: '•', que: t.title };
+  const li = document.createElement('li');
+  li.className = t.tipo + (nuevas.has(t.clave) ? ' nueva' : '');
+  const det = document.createElement('details');
+  det.dataset.clave = t.clave;
+  if (abiertas.has(t.clave)) det.open = true;
+  const s = document.createElement('summary');
+  const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = tipo.ico; ico.setAttribute('aria-hidden', 'true');
+  const que = document.createElement('span'); que.className = 'que'; que.textContent = tipo.que;
+  if (t.n > 1) { const c = document.createElement('span'); c.className = 'cuenta'; c.textContent = `×${t.n}`; que.append(c); }
+  if (t.tipo === 'peticion') {
+    const e = document.createElement('span');
+    e.className = 'estado ' + (t.estado === 'enviada' ? 'ok' : t.estado === 'fallo' ? 'mal' : 'espera');
+    e.textContent = t.estado === 'enviada' ? '✓ enviada' : t.estado === 'fallo' ? '✗ falló' : '… preparando';
+    que.append(e);
+  }
+  const donde = document.createElement('span'); donde.className = 'donde'; donde.textContent = t.where;
+  const pista = document.createElement('span'); pista.className = 'pista'; pista.textContent = t.hint;
+  const cuando = document.createElement('span'); cuando.className = 'cuando'; cuando.dataset.at = t.at; cuando.textContent = haceCuanto(t.at);
+  s.append(ico, que, donde, pista, cuando);
+  det.append(s);
+  const d = document.createElement('p'); d.className = 'detalle';
+  const pie = document.createElement('small');
+  pie.textContent = `${t.title}${t.n > 1 ? ` (${t.n} veces)` : ''} · ${hora(t.primera)}${t.n > 1 ? `–${hora(t.at)}` : ''}`;
+  d.append(pie, document.createTextNode(t.detail || 'Sin más detalle.'));
+  det.append(d);
+  li.append(det);
+  return li;
+}
+
+function pintarLista(lista) {
+  const abiertas = new Set([...document.querySelectorAll('details[data-clave][open]')].map((x) => x.dataset.clave));
+  $('lista').replaceChildren(...lista.slice(0, VISIBLES).map((t) => elementoTarjeta(t, abiertas)));
+  const resto = lista.slice(VISIBLES);
+  $('lista-antigua').replaceChildren(...resto.map((t) => elementoTarjeta(t, abiertas)));
+  $('antiguas').hidden = !resto.length;
+  $('antiguas-titulo').textContent = `Ver anteriores (${resto.length})`;
+  $('vacio').hidden = lista.length > 0;
+}
+
+function pintarSemaforo(lista, hayClase) {
+  const ahora = Date.now() / 1000;
+  let color = 'verde', texto = 'Todo bien';
+  const edad = (t) => ahora - t.at;
+  const noEntiende = lista.find((t) => t.tipo === 'no_entendi');
+  const fallo = lista.find((t) => (t.tipo === 'fallo' || t.estado === 'fallo')
+    && edad(t) < FALLO_SEG);
+  // Una petición ya respondida no requiere nada del profesor: solo cuenta mientras se prepara.
+  const pendiente = lista.find((t) => t.tipo === 'peticion' && t.estado === 'espera'
+    && edad(t) < PREPARANDO_SEG);
+  const avisoReciente = lista.find((t) => t.tipo === 'no_entendi' && edad(t) < AMBAR_SEG);
+  const masReciente = alertas.reduce((m, a) => Math.max(m, a.at || 0), 0);
+  const visto = vistoHasta !== null && masReciente <= vistoHasta;
+  if (!hayClase) { color = ''; texto = 'Sin clase en curso'; }
+  else if (repetido) {
+    color = 'rojo';
+    texto = `${repetido.recent} «No entendí» en ${repetido.minutes} min` + (noEntiende?.where ? ` · ${noEntiende.where}` : '');
+  } else if (fallo) {
+    color = 'rojo'; texto = `Falló · ${fallo.hint || 'revisa /profesor'}`;
+  } else if (pendiente || avisoReciente) {
+    const t = pendiente || avisoReciente;
+    color = 'ambar'; texto = `${(TIPOS[t.tipo] || {}).que || t.title}${t.where ? ' · ' + t.where : ''}`;
+  }
+  // Ya visto por el profesor: verde mientras no llegue nada nuevo.
+  if (visto && (color === 'ambar' || color === 'rojo')) { color = 'verde'; texto = 'Visto ✓'; }
+  $('semaforo').className = color;
+  const pulsable = color === 'ambar' || color === 'rojo';
+  $('semaforo').disabled = !pulsable;
+  $('semaforo-pie').hidden = !pulsable;
+  if ($('semaforo-texto').textContent !== texto) {
+    $('semaforo-texto').textContent = texto;
+    $('semaforo-anuncio').textContent = texto;
+  }
+}
+// Tocar el semáforo: el profesor ya se ha dado cuenta. Verde hasta la próxima alerta.
+$('semaforo').addEventListener('click', () => {
+  vistoHasta = alertas.reduce((m, a) => Math.max(m, a.at || 0), 0);
+  pintarSemaforo(tarjetas(), Boolean(claveClase));
+});
+
+function refrescar(hayClase) {
+  const lista = tarjetas();
+  const nuevaFirma = JSON.stringify(lista) + JSON.stringify(repetido);
+  if (nuevaFirma !== firma) { firma = nuevaFirma; pintarLista(lista); nuevas = new Set(); }
+  else document.querySelectorAll('.cuando[data-at]').forEach((e) => { e.textContent = haceCuanto(Number(e.dataset.at)); });
+  pintarSemaforo(lista, hayClase);
+}
+
 async function consultar() {
   try {
     const r = await fetch(`/api/alerts?since=${ultima}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     const d = await r.json();
-    $('estado').textContent = `Conectado · última comprobación ${hora(Date.now() / 1000)}`;
-    $('estado').classList.remove('mal');
+    $('conexion').textContent = `Conectado · ${hora(Date.now() / 1000)}`;
+    $('conexion').classList.remove('mal');
     if (!d.session) {
-      $('clase').textContent = 'No hay ninguna clase en curso.';
-      if (claveClase) { $('lista').replaceChildren(); claveClase = ''; ultima = 0; }
-    } else {
-      if (d.session.key !== claveClase) {  // clase nueva: se empieza de cero
-        claveClase = d.session.key; ultima = 0; $('lista').replaceChildren(); primeraCarga = true;
-        $('clase').textContent = d.session.title ? `Clase: ${d.session.title}` : 'Clase en curso';
-        return consultar();
-      }
-      let suena = false;
-      for (const a of d.alerts) {
-        pintar(a, !primeraCarga);
-        if (!primeraCarga && SUENAN.has(a.type)) suena = true;
-        ultima = Math.max(ultima, a.at || 0);
-      }
-      if (suena) pitar();
-      primeraCarga = false;
+      $('clase').textContent = 'Alertas';
+      if (claveClase) { alertas = []; claveClase = ''; ultima = 0; firma = ''; }
+      repetido = null; refrescar(false); return;
     }
-    const rep = d.repeated;
-    $('repetidos').hidden = !rep;
-    if (rep) {
-      $('repetidos').textContent = `${rep.recent} avisos de «No entendí» en los últimos ${rep.minutes} min.`;
-      if (rep.text) { const p = document.createElement('p'); p.textContent = `Última aclaración: «${rep.text}». Quizá convenga explicarlo de otra forma.`; $('repetidos').append(p); }
+    if (d.session.key !== claveClase) {  // clase nueva: se empieza de cero
+      claveClase = d.session.key; ultima = 0; alertas = []; firma = ''; primeraCarga = true; vistoHasta = null;
+      $('clase').textContent = d.session.title ? `Alertas · ${d.session.title}` : 'Alertas · clase en curso';
+      return consultar();
     }
-    $('vacio').hidden = $('lista').children.length > 0;
+    let suena = false;
+    for (const a of d.alerts) {
+      alertas.push(a);
+      if (!primeraCarga) {
+        const cid = a.clarification_id;
+        nuevas.add(a.type === 'no_entendi' && cid ? 'n' + cid : a.type === 'peticion' && cid ? 'p' + cid : a.id);
+        if (SUENAN.has(a.type)) suena = true;
+      }
+      ultima = Math.max(ultima, a.at || 0);
+    }
+    repetido = d.repeated || null;
+    if (suena) pitar();
+    primeraCarga = false;
+    refrescar(true);
   } catch (_) {
-    $('estado').textContent = 'Sin conexión con la aplicación del profesor. Reintentando…';
-    $('estado').classList.add('mal');
+    $('conexion').textContent = 'Sin conexión con la aplicación del profesor. Reintentando…';
+    $('conexion').classList.add('mal');
   }
 }
 async function mantenerPantalla() {
@@ -117,7 +268,7 @@ async function mantenerPantalla() {
 $('sonido').addEventListener('click', async () => {
   sonido = !sonido;
   $('sonido').setAttribute('aria-pressed', String(sonido));
-  $('sonido').textContent = sonido ? 'Sonido activado' : 'Activar sonido';
+  $('sonido').textContent = sonido ? '🔔 Sonido activado' : '🔔 Activar sonido';
   if (sonido) {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (_) {}
     pitar(); await mantenerPantalla();

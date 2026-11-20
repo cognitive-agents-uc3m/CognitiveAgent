@@ -49,6 +49,32 @@ def _donde(aclaracion) -> str:
     return f"Diapositiva {aclaracion.slide.number}"
 
 
+def _donde_corto(aclaracion) -> str:
+    """Para leer de un vistazo: "Diap. 4", "Pizarra" o "Pizarra · diap. 4"."""
+    largo = _donde(aclaracion)
+    if largo.startswith("Diapositiva "):
+        return "Diap. " + largo.removeprefix("Diapositiva ")
+    if largo.startswith("Pizarra (diapositiva "):
+        return "Pizarra · diap. " + largo.removeprefix("Pizarra (diapositiva ").rstrip(")")
+    return largo
+
+
+def _pista(tipo: str, aclaracion, error: str = "") -> str:
+    """Dos o tres palabras para recordar de que se hablaba: la expresion del profesor
+    ("esta flecha") o, si falla, el motivo."""
+    if tipo == "fallo":
+        if "foto" in error.lower():
+            return "cámara apagada"
+        if "tard" in error.lower() or "timeout" in error.lower():
+            return "tardó demasiado"
+        return "error"
+    if aclaracion is None or getattr(aclaracion, "classifier_backend", "") == "alumno":
+        return ""  # las peticiones del alumno no tienen expresion del profesor
+    expresion = getattr(getattr(aclaracion, "trigger_expression", None), "surface", "") or ""
+    expresion = " ".join(expresion.split())
+    return f"«{expresion[:40]}»" if expresion else ""
+
+
 def build_alerts(container, session) -> list[dict]:
     """Lista de alertas de la clase, de la mas antigua a la mas reciente."""
     evidence = getattr(container, "evidence", None)
@@ -87,11 +113,17 @@ def build_alerts(container, session) -> list[dict]:
                        if "foto" in error.lower() else error[:200])
         else:
             continue
+        aclaracion = _aclaracion(container, cid, cache)
         alertas.append({
             # Hora al milisegundo: time.time() y datetime difieren en fracciones de
             # microsegundo y, sin redondear, el orden y el filtro "since" fallan en empates.
             "id": f"{r.get('at')}-{n}", "at": round(r.get("at") or 0, 3), "type": tipo, "title": titulo,
-            "detail": detalle, "where": _donde(_aclaracion(container, cid, cache)),
+            "detail": detalle, "where": _donde(aclaracion),
+            # Para la vista de un vistazo: lugar corto, pista breve y aclaracion (agrupar
+            # los «No entendí» repetidos y marcar como enviada la petición respondida).
+            "short_where": _donde_corto(aclaracion),
+            "hint": _pista(tipo, aclaracion, r.get("error", "") or ""),
+            "clarification_id": cid or "",
         })
     # A igualdad de hora (el reloj de Windows avanza a saltos de ~15 ms), la peticion
     # va antes que su respuesta o su fallo.

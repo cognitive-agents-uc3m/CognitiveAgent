@@ -77,6 +77,13 @@ class AlertsTests(unittest.TestCase):
             self.assertEqual([a["type"] for a in d["alerts"]], ["no_entendi", "peticion", "respuesta"])
             self.assertEqual(d["alerts"][0]["where"], "Diapositiva 1")
             self.assertIn("Aquí tenéis la clase Usuario", d["alerts"][1]["detail"])
+            # Vista de un vistazo: lugar corto, pista breve y aclaración para agrupar.
+            no_entendi, peticion, respuesta = d["alerts"]
+            self.assertEqual(no_entendi["short_where"], "Diap. 1")
+            self.assertEqual(no_entendi["hint"], "«Aquí»")
+            self.assertEqual(no_entendi["clarification_id"], r.clarification_id)
+            self.assertEqual(peticion["hint"], "")  # la petición no tiene expresión del profesor
+            self.assertEqual(peticion["clarification_id"], respuesta["clarification_id"])
             # Solo lo nuevo desde la ultima consulta.
             ultima = d["alerts"][-1]["at"]
             self.assertEqual(client.get(f"/api/alerts?since={ultima}").json()["alerts"], [])
