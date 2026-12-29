@@ -130,6 +130,21 @@ tests/                Pruebas automáticas
 
 Arquitectura hexagonal: el dominio no sabe nada de Gemini, Whisper ni de la web, y cada servicio externo se puede sustituir por otro (o por uno falso en las pruebas).
 
+## Módulos
+
+Cada módulo se puede probar por separado, sin arrancar la aplicación completa:
+
+| Módulo | Qué hace | Dónde |
+|--------|----------|-------|
+| Gestos | Estima hacia qué zona de una superficie señala una persona, con una cámara normal y en el navegador | [`modulo_gestos/`](modulo_gestos/) |
+| Pizarra | Banco de pruebas para clases sin PDF: foto de la pizarra, punto señalado y aclaración | [`modulo_pizarra/`](modulo_pizarra/) |
+| Diapositivas | Banco de pruebas de la detección de elementos (título, tablas, diagramas, código) en cada diapositiva | [slide_detection](https://github.com/cognitive-agents-uc3m/slide_detection) |
+
+Otras herramientas del proyecto:
+
+- [accesibilidad_pdf](https://github.com/cognitive-agents-uc3m/accesibilidad_pdf): conversor de PDF a HTML accesible.
+- [evaluador_html_accesible](https://github.com/cognitive-agents-uc3m/evaluador_html_accesible): auditoría de accesibilidad de documentos HTML.
+
 ## Pruebas
 
 ```powershell
