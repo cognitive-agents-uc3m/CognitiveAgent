@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/financiacion.png" alt="Gobierno de España · Ministerio de Derechos Sociales y Agenda 2030 · Agenda 2030" width="100%">
+  <img src="docs/img/financiacion.jpg" alt="Logotipos del Gobierno de España, del Ministerio de Derechos Sociales, Consumo y Agenda 2030, de la Dirección General de Agenda 2030 y de la Agenda 2030" width="100%">
 </p>
 
 <h1 align="center">Cognitive Agent · Pizarra</h1>
@@ -147,4 +147,12 @@ Las pruebas usan modelos falsos: no llaman a Gemini ni necesitan micrófono ni c
 
 ## Financiación
 
-Este proyecto cuenta con la financiación del **Ministerio de Derechos Sociales y Agenda 2030** del Gobierno de España.
+Esta publicación ha sido realizada con el apoyo financiero del Ministerio de Derechos Sociales, Consumo y Agenda 2030. El contenido de dicha publicación es responsabilidad exclusiva de la entidad subvencionada y no refleja necesariamente la opinión del Ministerio de Derechos Sociales, Consumo y Agenda 2030.
+
+Proyecto «Agentes cognitivos para una educación accesible e inclusiva en el aula universitaria» (Universidad Carlos III de Madrid, expediente 2025D373).
+
+## Licencia
+
+Copyright 2026 Universidad Carlos III de Madrid.
+
+Este software se distribuye bajo la [Licencia Pública de la Unión Europea, versión 1.2 (EUPL-1.2)](LICENSE). Consulta también el fichero [NOTICE](NOTICE).
