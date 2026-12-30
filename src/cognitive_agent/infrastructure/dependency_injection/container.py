@@ -611,6 +611,16 @@ def build_container(settings: Settings | None = None, **load_kwargs) -> Containe
             prompts=prompts,
             fmt=DescriptionFormat.HTML,
         )
+        # Conversor PDF→HTML accesible (accesibilidad_pdf): si el PDF se convirtió allí, su
+        # HTML pasa a ser la descripción de cada diapositiva. Sin bucket, como siempre.
+        import os
+        bucket_conversor = os.environ.get("ACCESIBILIDAD_GCS_BUCKET", "").strip()
+        if bucket_conversor:
+            from ...adapters.outbound.documents.converter_source import (
+                ConverterAwareDescriptionGenerator, GcsConverterStore,
+            )
+            description_generator = ConverterAwareDescriptionGenerator(
+                description_generator, GcsConverterStore(bucket_conversor))
         container.documents = documents
         container.description_generator = description_generator
         pointer_resolver = DescriptionAwarePointerResolver(

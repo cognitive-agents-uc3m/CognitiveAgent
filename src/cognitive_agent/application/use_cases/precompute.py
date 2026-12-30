@@ -34,6 +34,9 @@ class PrecomputeProgress:
     ready: int = 0
     failed: int = 0
     pending: int = 0
+    # Sigue trabajando aunque todas tengan descripción (p. ej., sustituyéndolas por las
+    # del conversor accesible): no se da por terminado hasta que acabe.
+    running: bool = False
     @property
     def percent(self) -> float:
         if self.total <= 0:
@@ -41,8 +44,10 @@ class PrecomputeProgress:
         return round(((self.ready + self.failed) / self.total) * 100.0, 1)
     @property
     def is_complete(self) -> bool:
-        return self.total > 0 and (self.ready + self.failed) >= self.total
+        return self.total > 0 and (self.ready + self.failed) >= self.total and not self.running
     def as_text(self) -> str:
+        if self.running and (self.ready + self.failed) >= self.total > 0:
+            return "Preproceso: actualizando las descripciones…"
         return (
             f"Preproceso: {self.percent:.1f}% | listas {self.ready}/{self.total}, "
             f"pendientes {self.pending}, con error {self.failed}."
@@ -87,6 +92,7 @@ class PrecomputeDeck:
             ready=ready,
             failed=failed,
             pending=max(0, total - ready - failed),
+            running=deck_id in self._inflight,
         )
     def describe_slide(
         self,
@@ -117,6 +123,8 @@ class PrecomputeDeck:
         self.descriptions.save(
             SlideDescription(slide=slide, content="", status=DescriptionStatus.PROCESSING)
         )
+        extra = ({"document_path": document_path}
+                 if getattr(self.generator, "wants_document_path", False) else {})
         description = self.generator.describe(
             slide=slide,
             slide_count=slide_count,
@@ -124,6 +132,7 @@ class PrecomputeDeck:
             image=image,
             pdf_page=pdf_page,
             layout=self._layout(document_path, index),
+            **extra,
         )
         self.descriptions.save(description)
         self.telemetry.record(
@@ -169,6 +178,24 @@ class PrecomputeDeck:
                     is not None
                     and existing.status is DescriptionStatus.FAILED
                 ]
+            else:
+                # Diapositivas ya descritas que ahora tienen (otra versión de) su HTML en el
+                # conversor accesible: se rehacen con él.
+                rehacer = getattr(self.generator, "needs_refresh", None)
+                if callable(rehacer):
+                    extra = []
+                    for index in range(slide_count):
+                        if index in pending:
+                            continue
+                        slide = SlideIdentifier(DeckId(deck_id), index)
+                        try:
+                            if rehacer(slide, self.descriptions.get(slide),
+                                       document_path=document_path):
+                                extra.append(index)
+                        except Exception:
+                            logger.exception("No se pudo consultar el conversor accesible")
+                            break
+                    pending = sorted(set(pending) | set(extra))
             processed = 0
             for index in pending:
                 self.describe_slide(

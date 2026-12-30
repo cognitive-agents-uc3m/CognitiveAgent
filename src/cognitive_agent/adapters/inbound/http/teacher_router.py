@@ -400,15 +400,31 @@ def precompute_status(session_id: str, container: Container = Depends(get_contai
     progress = container.precompute.progress(
         session.deck.deck_id.value, session.deck.slide_count
     )
+    # Cuántas descripciones vienen del conversor PDF→HTML accesible (accesibilidad_pdf).
+    from ....adapters.outbound.documents.converter_source import is_converter_description
+    from ....domain.value_objects.identifiers import DeckId, SlideIdentifier
+    del_conversor = 0
+    for index in range(session.deck.slide_count):
+        try:
+            if is_converter_description(container.descriptions.get(
+                    SlideIdentifier(DeckId(session.deck.deck_id.value), index))):
+                del_conversor += 1
+        except Exception:
+            break
+    estado = progress.as_text()
+    if del_conversor:
+        estado += (f" Descripciones del conversor accesible: {del_conversor} de "
+                   f"{session.deck.slide_count}.")
     return {
         "available": True,
+        "converter": del_conversor,
         "percent": progress.percent,
         "ready": progress.ready,
         "failed": progress.failed,
         "pending": progress.pending,
         "total": progress.total,
         "complete": progress.is_complete,
-        "status": progress.as_text(),
+        "status": estado,
     }
 @router.post("/sessions/{session_id}/precompute/retry")
 def precompute_retry(session_id: str, container: Container = Depends(get_container)):
