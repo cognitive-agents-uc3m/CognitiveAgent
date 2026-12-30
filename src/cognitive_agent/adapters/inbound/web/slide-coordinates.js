@@ -12,6 +12,13 @@ for (const [source, color] of [['click', '#db2777'], ['gesture', '#0891b2']]) {
   viewer.appendChild(marker);
   markers[source] = marker;
 }
+// Elemento elegido al señalar a distancia. Solo se resalta aquí, no en la proyección.
+const boxMarker = document.createElement('div');
+boxMarker.id = 'gesture-box';
+boxMarker.setAttribute('aria-hidden', 'true');
+boxMarker.style.cssText = 'display:none;position:absolute;border:3px solid #0891b2;border-radius:4px;background:rgba(8,145,178,.18);box-shadow:0 0 0 1px white;pointer-events:none;z-index:11;';
+viewer.appendChild(boxMarker);
+let box = null;
 function available() { return img.style.display !== 'none' && img.complete && img.naturalWidth > 0; }
 function render() {
   const r = available() && contentRect(img.getBoundingClientRect(), img.naturalWidth, img.naturalHeight);
@@ -23,6 +30,13 @@ function render() {
       marker.style.left = `${r.left-base.left-viewer.clientLeft+p.x*r.width}px`;
       marker.style.top = `${r.top-base.top-viewer.clientTop+p.y*r.height}px`;
     }
+  }
+  boxMarker.style.display = r && box ? 'block' : 'none';
+  if (r && box) {
+    boxMarker.style.left = `${r.left-base.left-viewer.clientLeft+box.x0*r.width}px`;
+    boxMarker.style.top = `${r.top-base.top-viewer.clientTop+box.y0*r.height}px`;
+    boxMarker.style.width = `${(box.x1-box.x0)*r.width}px`;
+    boxMarker.style.height = `${(box.y1-box.y0)*r.height}px`;
   }
 }
 viewer.addEventListener('click', event => {
@@ -44,13 +58,14 @@ window.addEventListener('slide-remote-click', event => {
 window.addEventListener('gesture-slide-point', event => {
   const { point, method, message } = event.detail;
   points.gesture = available() ? point : null;
+  box = points.gesture ? event.detail.box : null;
   gestureOutput.textContent = points.gesture
     ? `Gesto estimado (${method}): ${coordinateLabel(point, img.naturalWidth, img.naturalHeight)}`
     : `Gesto: ${message || 'sin punto sobre la diapositiva.'}`;
   render();
 });
 function clear() {
-  points.click = points.gesture = null;
+  points.click = points.gesture = box = null;
   clickOutput.textContent = 'Clic: sin selección en esta diapositiva.';
   gestureOutput.textContent = 'Gesto: esperando detección sobre la pizarra calibrada.';
   render();

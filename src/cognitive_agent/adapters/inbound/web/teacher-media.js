@@ -1,2 +1,2 @@
-await import('./gestures.js?v=local-mic-1');
+await import('./gestures.js?v=cajas-1');
 import './presence.js';

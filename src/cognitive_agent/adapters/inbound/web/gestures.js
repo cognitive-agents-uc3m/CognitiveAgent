@@ -1,5 +1,6 @@
 import { contentPoint } from './coordinate-utils.js';
 import { chooseCamera } from './camera-devices.js';
+import { SelectorDeCaja, aCamara, leerCajas, puntoEnCaja, tramoEnDiapositiva } from './slide-boxes.js';
 // El micrófono se graba en esta misma página (index.html, alternarAuto).
 // El modo remoto (cámara y micro en otro equipo) sigue en gestures-remote.js.
 const cameraSelect = document.getElementById('gesture-camera');
@@ -41,6 +42,11 @@ const calibrateButton = document.getElementById('gesture-calibrate');
 const resetBoardButton = document.getElementById('gesture-reset-board');
 const calibrationStatus = document.getElementById('gesture-calibration-status');
 const slideImage = document.getElementById('slide-img');
+const slideDescription = document.getElementById('slide-description');
+const pizarraButton = document.getElementById('mode-pizarra');
+const selector = new SelectorDeCaja();
+let boxes = null;  // cajas de la diapositiva actual; se releen cuando cambia la descripción
+new MutationObserver(() => { boxes = null; }).observe(slideDescription, { childList: true, subtree: true });
 const cornerNames = ['superior izquierda', 'superior derecha', 'inferior derecha', 'inferior izquierda'];
 let homography, grounding;
 let corners = [], calibrating = false, boardSize = null;
@@ -53,8 +59,10 @@ function updateCalibrationAvailability() {
 for (const event of ['loadeddata', 'playing', 'resize', 'emptied']) {
   video.addEventListener(event, updateCalibrationAvailability);
 }
-function publishPoint(point, method = '', message = '') {
-  window.dispatchEvent(new CustomEvent('gesture-slide-point', { detail: { point, method, message } }));
+// `point` es el de la foto de la pizarra. En la diapositiva puede ser otro (el de la caja
+// elegida al señalar a distancia), que llega en `slide`.
+function publishPoint(point, method = '', message = '', slide = { point }) {
+  window.dispatchEvent(new CustomEvent('gesture-slide-point', { detail: { point: slide.point, box: slide.box || null, method, message } }));
   const sid = document.body.dataset.sessionId;
   if (!sid) return;
   const board = {
@@ -69,6 +77,7 @@ function resetBoard(message = 'Sin calibración. Marca las cuatro esquinas de la
   boardSize = null;
   homography?.dispose();
   grounding?.reset();
+  selector.reset();
   canvas.style.cursor = 'default';
   calibrateButton.textContent = 'Calibrar pizarra';
   resetBoardButton.disabled = true;
@@ -110,6 +119,15 @@ canvas.addEventListener('click', event => {
     calibrationStatus.textContent = 'Pizarra calibrada. La plataforma y la pizarra deben mostrar la misma diapositiva, ocupando toda el área marcada.';
   } catch (error) { resetBoard(error.message); }
 });
+// Al señalar a distancia sobre la diapositiva, la línea del brazo elige una de sus cajas.
+// En modo Pizarra no hay cajas y con el dedo sobre la proyección el punto ya es exacto.
+function boxPoint(result, timestamp) {
+  const { todas, candidatas } = boxes ??= leerCajas(slideDescription);
+  const origin = { x: result.origin.x * canvas.width, y: result.origin.y * canvas.height };
+  const direction = { x: result.vector.x * canvas.width, y: result.vector.y * canvas.height };
+  const box = selector.actualizar(candidatas, tramoEnDiapositiva(origin, direction, corners, homography), timestamp);
+  return box ? { point: puntoEnCaja(box, todas), box } : { point: null };
+}
 function drawBoard(result, timestamp) {
   if (boardSize && (boardSize.width !== canvas.width || boardSize.height !== canvas.height)) resetBoard('La resolución de la cámara ha cambiado. Recalibra la pizarra.');
   if (corners.length) {
@@ -127,20 +145,31 @@ function drawBoard(result, timestamp) {
   }
   if (!homography?.isReady || calibrating) return;
   const hit = grounding.project(result, canvas.width, canvas.height, corners);
-  if (hit) {
-    ctx.beginPath(); ctx.arc(hit.hitPx.x, hit.hitPx.y, 9, 0, Math.PI*2);
+  const pizarra = pizarraButton.getAttribute('aria-pressed') === 'true' || slideImage.style.display === 'none';
+  let slide, marker = hit?.hitPx;
+  if (!hit) { grounding.reset(); selector.reset(); }
+  else if (hit.fingertipDirect || pizarra) selector.reset();
+  else {
+    slide = boxPoint(result, timestamp);
+    marker = slide.point && aCamara(homography, slide.point);
+  }
+  if (marker) {
+    ctx.beginPath(); ctx.arc(marker.x, marker.y, 9, 0, Math.PI*2);
     ctx.fillStyle = '#06b6d4'; ctx.fill();
-  } else grounding.reset();
+  }
   if (timestamp - lastPublished < 100) return;
   lastPublished = timestamp;
   if (!hit) {
     publishPoint(null, '', result.isGesture ? 'el gesto no alcanza el área calibrada.' : 'sin gesto de apuntado.');
   } else {
-    publishPoint({ x: hit.xn, y: hit.yn }, hit.fingertipDirect ? 'dedo en proyección' : 'rayo al borde');
+    publishPoint({ x: hit.xn, y: hit.yn },
+      hit.fingertipDirect ? 'dedo en proyección' : slide ? 'elemento señalado' : 'rayo al borde',
+      slide && !slide.point ? 'la línea del brazo no pasa por ningún elemento reconocido.' : '', slide);
   }
 }
 slideImage.addEventListener('load', () => {
   grounding?.reset();
+  selector.reset();
   publishPoint(null, '', 'esperando detección en la nueva diapositiva.');
 });
 function stop(message = 'Cámara desactivada.') {
