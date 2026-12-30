@@ -83,6 +83,9 @@ textarea[readonly] { user-select: text !important; }
 #historial-insertar-btn {
   display: none !important;
 }
+/* Indicadores de estado de Gradio ocultos: con opacity 0 seguian en el arbol de
+   accesibilidad y el lector anunciaba "0.0s" cada segundo (WCAG 4.1.3). */
+[data-testid="status-tracker"].hide { display: none !important; }
 .history { margin-top: 10px; }
 .history-toggle {
   width: 100%;
@@ -182,7 +185,7 @@ textarea[readonly] { user-select: text !important; }
 #notas-alumno textarea {
   background: #ffffff !important;
   color: #111827 !important;
-  border: 1px solid #cbd5e1 !important;
+  border: 1px solid #64748b !important;
   border-radius: 8px !important;
   font-size: 1rem !important;
   line-height: 1.55 !important;
@@ -320,7 +323,7 @@ textarea[readonly] { user-select: text !important; }
   width: 100%;
   min-height: 42px;
   padding: 7px 10px;
-  border: 1px solid #94a3b8;
+  border: 1px solid #64748b;
   border-radius: 6px;
   background: #ffffff;
   color: #172033;
@@ -460,8 +463,14 @@ textarea[readonly] { user-select: text !important; }
 """
 STUDENT_JS = """() => {
   document.title = 'Cognitive Agent';
+  // La plantilla de Gradio declara lang="en" y luego lo cambia al idioma del navegador;
+  // el contenido esta en espanol, asi que se fija siempre "es" (WCAG 3.1.1).
+  document.documentElement.lang = 'es';
   if (window.__caAlumnoListo) return;
   window.__caAlumnoListo = true;
+  new MutationObserver(() => {
+    if (document.documentElement.lang !== 'es') document.documentElement.lang = 'es';
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   const PREFERENCIAS_CLAVE = 'cognitive-agent.student.preferences.v1';
   const VELOCIDADES = [1, 1.5, 2, 3];
   const preferencias = { velocidad: 1, avisoSonoro: true };
@@ -570,7 +579,13 @@ STUDENT_JS = """() => {
       control.setAttribute('aria-label', texto);
     });
     const label = raiz.querySelector('label');
-    if (label) label.setAttribute('for', controles[0].id);
+    if (label) {
+      label.setAttribute('for', controles[0].id);
+      // Gradio anade un texto oculto "Textbox" aunque el campo ya tiene aria-label (WCAG 1.3.1).
+      label.querySelectorAll('span.sr-only').forEach((span) => {
+        if (span.textContent.trim() === 'Textbox') span.setAttribute('aria-hidden', 'true');
+      });
+    }
   };
   const sanearFormularios = () => {
     asociarEtiqueta('respuesta-llm', 'Aclaración');
@@ -1515,7 +1530,7 @@ def build_student_app(
                 # La lista la construye STUDENT_JS a partir de "historial-datos"; este
                 # bloque no se actualiza nunca desde Python para no mover el foco.
                 gr.HTML(
-                    """                    <section class="history">
+                    """                    <section class="history" aria-label="Historial de aclaraciones">
                       <button id="historial-toggle" class="history-toggle" type="button"
                         aria-expanded="false" aria-controls="historial-contenido"
                       >Aclaraciones anteriores (0)</button>
